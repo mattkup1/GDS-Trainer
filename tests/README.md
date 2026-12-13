@@ -51,6 +51,11 @@ pytest                           # everything (testpaths configured in root pypr
   execution context is actually ready, which races the very next
   `Runtime.evaluate` call; clicking a button on the already-loaded page has no
   such race.
+- **`test_edition_parity.py`** — strict text-identity check of `A`/`S`/`AF`/`FQ`
+  output between CLI and browser across 21 routes (domestic, transoceanic,
+  southern-hemisphere DST, half-hour zones, an unknown airport).
+  Scenario commands may use a `{RLOC}` placeholder, resolved to the latest
+  printed record locator.
 - **`test_cli_scenarios.py`** — runs `SCENARIOS` against
   `gds_trainer.dispatcher.process_command` directly, capturing output via a
   `printer.console` swapped to a `StringIO`-backed `rich.Console`.

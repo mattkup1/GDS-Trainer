@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import os
 import shutil
 import socket
@@ -316,7 +317,13 @@ class ChromeSession:
         driver_js = """
         (function(cmds) {
             const input = document.getElementById('cmdline');
-            for (const cmd of cmds) {
+            const lastRloc = () => {
+                const m = Array.from(document.querySelectorAll('#output .line'))
+                    .map(el => el.textContent).join('\\n').match(/RLOC: ([A-Z0-9]{6})/g);
+                return m ? m[m.length - 1].slice(6) : '';
+            };
+            for (let cmd of cmds) {
+                cmd = cmd.replace('{RLOC}', lastRloc());
                 input.value = cmd;
                 const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
                 input.dispatchEvent(ev);
@@ -340,8 +347,11 @@ def split_transcript(full_text: str, commands: list[str]) -> list[str]:
     search_from = 0
     for prefix in echo_prefixes:
         idx = None
+        # A "{RLOC}" placeholder in a command is replaced with the real locator at run time
+        # (see run_commands), so match that echo line by pattern rather than literally.
+        pattern = re.compile(re.escape(prefix).replace(re.escape("{RLOC}"), "[A-Z0-9]{6}"))
         for i in range(search_from, len(lines)):
-            if lines[i].strip() == prefix:
+            if pattern.fullmatch(lines[i].strip()):
                 idx = i
                 break
         if idx is None:

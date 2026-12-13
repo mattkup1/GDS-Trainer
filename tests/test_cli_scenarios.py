@@ -4,6 +4,8 @@ via gds_trainer.dispatcher.process_command - no subprocess, no Chrome.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from scenarios import SCENARIOS
@@ -15,7 +17,11 @@ def test_scenario_against_cli(scenario, cli_console):
 
     for step in scenario.steps:
         before = len(cli_console.getvalue())
-        process_command(step.command)
+        command = step.command
+        if "{RLOC}" in command:  # most recent record locator printed so far
+            found = re.findall(r"RLOC: ([A-Z0-9]{6})", cli_console.getvalue())
+            command = command.replace("{RLOC}", found[-1] if found else "")
+        process_command(command)
         output = cli_console.getvalue()[before:]
 
         for expected in step.expect_contains:

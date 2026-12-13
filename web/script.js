@@ -64,6 +64,162 @@
   const FLIGHT_CANCELLATION = REFERENCE_DATA.flightCancellation;
   const MIN_CONNECT_TIME = REFERENCE_DATA.minimumConnectTime;
   const CODESHARE = REFERENCE_DATA.codeshare;
+  const TAX_POOL_NON_US = REFERENCE_DATA.taxPoolNonUS;
+
+  // ---------- route geography (parallel implementation of gds_trainer/geo.py) ----------
+  // Shared data in spec/geo.json (via generated/geo.js) + spec/airlines.json. Every function
+  // here only *re-maps* a value genFlight already drew from its RNG onto a route-appropriate
+  // list, so the RNG stream - and with it seats/departure times/flight numbers for a given
+  // route+date - is untouched. See geo.py's header for the full rationale.
+  const GEO = GEO_DATA;
+  const GEO_COORDS = GEO.airports;   // code -> [lat, lon, stdUtcOffsetHours, dstFamily]
+  const US_GROUP = new Set(['United States','Puerto Rico','Virgin Islands','Guam','American Samoa','Northern Mariana Islands']);
+  function carrierCountry(c){ return US_GROUP.has(c) ? 'United States' : c; }
+
+  function distanceMiles(a, b){
+    const pa = GEO_COORDS[a], pb = GEO_COORDS[b];
+    if(!pa || !pb) return null;
+    const rad = x => x*Math.PI/180;
+    const la1 = rad(pa[0]), lo1 = rad(pa[1]), la2 = rad(pb[0]), lo2 = rad(pb[1]);
+    const h = Math.sin((la2-la1)/2)**2 + Math.cos(la1)*Math.cos(la2)*Math.sin((lo2-lo1)/2)**2;
+    return 3958.8 * 2 * Math.asin(Math.sqrt(h));
+  }
+
+  // n-th Sunday of a month (1-12) as a day-of-month; n === -1 means the last one.
+  function nthSunday(year, month, n){
+    if(n > 0){
+      const firstDow = new Date(year, month-1, 1).getDay();
+      return 1 + (7 - firstDow) % 7 + 7*(n-1);
+    }
+    const lastDay = new Date(year, month, 0).getDate();
+    return lastDay - new Date(year, month-1, lastDay).getDay();
+  }
+  function dstActive(family, d){
+    const y = d.getFullYear();
+    const k = y*10000 + (d.getMonth()+1)*100 + d.getDate();
+    const key = (m, day) => y*10000 + m*100 + day;
+    if(family === 'U') return k >= key(3, nthSunday(y,3,2)) && k < key(11, nthSunday(y,11,1));
+    if(family === 'E') return k >= key(3, nthSunday(y,3,-1)) && k < key(10, nthSunday(y,10,-1));
+    if(family === 'A') return k >= key(10, nthSunday(y,10,1)) || k < key(4, nthSunday(y,4,1));
+    if(family === 'Z') return k >= key(9, nthSunday(y,9,-1)) || k < key(4, nthSunday(y,4,1));
+    return false;
+  }
+  function utcOffsetMinutes(code, d){
+    const p = GEO_COORDS[code];
+    if(!p) return null;
+    return Math.round(p[2]*60) + (p[3] && dstActive(p[3], d) ? 60 : 0);
+  }
+  // Local-clock difference (dest minus orig) on date d; 0 when either zone is unknown.
+  function tzShiftMinutes(orig, dest, d){
+    if(!d) return 0;
+    const a = utcOffsetMinutes(orig, d), b = utcOffsetMinutes(dest, d);
+    return (a === null || b === null) ? 0 : b - a;
+  }
+
+  // Gate-to-gate minutes. Longer sectors cruise faster on average; `u` (the value genFlight
+  // already drew for duration) adds a few percent of schedule variety.
+  function elapsedMinutes(dist, u){
+    const bt = GEO.blockTime;
+    const speed = bt.baseSpeedMph + bt.speedGainPerMile * Math.min(dist, bt.speedGainCapMiles);
+    const base = bt.baseMinutes + dist / speed * 60;
+    return Math.max(bt.minMinutes, Math.round(base * (1 - bt.jitter/2 + bt.jitter*u)));
+  }
+  function equipmentFor(dist, u){
+    const tiers = GEO.equipmentByDistance;
+    const tier = tiers.find(t => dist <= t.maxMiles) || tiers[tiers.length-1];
+    return tier.equipment[Math.floor(u * tier.equipment.length)];
+  }
+
+  const countryRep = {};
+  for(const code of Object.keys(GEO_COORDS)){
+    const c = carrierCountry(airportCountry(code));
+    if(c && !(c in countryRep)) countryRep[c] = code;
+  }
+  const carrierCache = {};
+  // Carriers that plausibly operate orig-dest: home country matches either end, long-haul
+  // sectors need a long-haul-capable airline, niche carriers must touch their region, and a
+  // thin pool is widened with airlines whose home country is within reach of either end.
+  function carriersForRoute(orig, dest){
+    const key = orig + '|' + dest;
+    if(carrierCache[key]) return carrierCache[key];
+    const ends = new Set([carrierCountry(airportCountry(orig)), carrierCountry(airportCountry(dest))]);
+    const dist = distanceMiles(orig, dest);
+    const isLong = dist !== null && dist >= GEO.longHaulMiles;
+    const eligible = code => {
+      const info = AIRLINES_DATA[code];
+      if(isLong && !info.longHaul) return false;
+      if(info.domesticOnly && !(carrierCountry(airportCountry(orig)) === carrierCountry(airportCountry(dest)) && carrierCountry(airportCountry(dest)) === info.country)) return false;
+      const touch = info.mustTouch;
+      return !touch || touch.includes(orig) || touch.includes(dest);
+    };
+    let pool = AIRLINES.filter(a => ends.has(AIRLINES_DATA[a].country) && eligible(a));
+    if(pool.length < 3 && dist !== null){
+      const reach = Math.max(1800, dist);
+      for(const a of AIRLINES){
+        if(pool.includes(a) || !eligible(a)) continue;
+        const rep = countryRep[AIRLINES_DATA[a].country];
+        if(rep && [orig, dest].some(e => (distanceMiles(rep, e) ?? 1e9) <= reach)) pool.push(a);
+      }
+    }
+    if(!pool.length){ pool = AIRLINES.filter(eligible); if(!pool.length) pool = AIRLINES.slice(); }
+    return (carrierCache[key] = pool);
+  }
+  function pickCarrier(orig, dest, u){
+    const pool = carriersForRoute(orig, dest);
+    return pool[Math.floor(u * pool.length)];
+  }
+  // Real codeshares happen between alliance partners, and the operating carrier has to
+  // actually fly the route. Returns null when no such partner exists (no codeshare then).
+  function codesharePartner(orig, dest, airline, u){
+    const alliance = AIRLINES_DATA[airline].alliance;
+    if(!alliance) return null;
+    const partners = carriersForRoute(orig, dest).filter(a => a !== airline && AIRLINES_DATA[a].alliance === alliance);
+    return partners.length ? partners[Math.floor(u * partners.length)] : null;
+  }
+
+  const viaCache = {};
+  // Major hubs that make geographic sense between orig and dest: not a backtrack, not a tiny
+  // hop, and a modest detour over the direct route.
+  function viaCandidates(orig, dest){
+    const key = orig + '|' + dest;
+    if(viaCache[key]) return viaCache[key];
+    const hubs = GEO.connectionHubs.filter(h => h !== orig && h !== dest);
+    const direct = distanceMiles(orig, dest);
+    let res;
+    if(direct === null || !hubs.length){
+      const local = [airportCountry(orig), airportCountry(dest)];
+      res = hubs.filter(h => local.includes(airportCountry(h)));
+      if(!res.length) res = hubs;
+    } else {
+      const scored = [];
+      for(const h of hubs){
+        const d1 = distanceMiles(orig, h), d2 = distanceMiles(h, dest);
+        if(d1 === null || d2 === null || Math.min(d1, d2) < GEO.connectionMinLegMiles) continue;
+        scored.push([(d1 + d2) / Math.max(direct, 1), h]);
+      }
+      // A pure ratio is too strict on short hops (nothing is within 1.35x of an 800-mile
+      // route), so a fixed slack in miles is allowed on top of it.
+      const limit = GEO.connectionMaxDetour + GEO.connectionDetourSlackMiles / Math.max(direct, 1);
+      res = scored.filter(x => x[0] <= limit).map(x => x[1]);
+      if(!res.length){
+        scored.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
+        res = scored.slice(0, 6).map(x => x[1]);
+        if(!res.length) res = hubs;
+      }
+    }
+    return (viaCache[key] = res);
+  }
+
+  function touchesUS(orig, dest){
+    return US_GROUP.has(airportCountry(orig)) || US_GROUP.has(airportCountry(dest));
+  }
+  // The "miles" figure the fare formula multiplies by: real distance, tapered so fares grow
+  // sub-linearly with distance, when both airports have coordinates; otherwise the formula's
+  // own seeded pseudo-distance, unchanged.
+  function fareDistance(orig, dest, fallback){
+    const real = distanceMiles(orig, dest);
+    return real ? Math.pow(real, FARE_FORMULA.distanceExponent) : fallback;
+  }
   const SSR_CODES = REFERENCE_DATA.ssrCodes;
   const CARD_TYPES = REFERENCE_DATA.cardTypes;
   const QUEUE_CATEGORIES = REFERENCE_DATA.queueCategories;
@@ -220,24 +376,38 @@
   // overall search) - there is no "grouped" multi-leg line. Connections are built
   // by the agent recognizing two lines whose cities/times line up and selling both
   // together (see sellConnection below), never a single system-bundled line.
-  function genFlight(rng, dep, orig, dest){
-    const airline = AIRLINES[Math.floor(rng()*AIRLINES.length)];
+  function genFlight(rng, dep, orig, dest, flightDate){
+    // Every rng draw below happens in the same order, and the same number of times, as it
+    // always has - geography only re-maps each drawn value onto a route-appropriate list.
+    const dist = distanceMiles(orig, dest);
+    const uAirline = rng();
     const flightNum = 100 + Math.floor(rng()*2899);
-    const duration = 65 + Math.floor(rng()*220);
-    const arr = dep + duration;
-    const equip = EQUIP[Math.floor(rng()*EQUIP.length)];
+    const uDuration = rng();
+    const uEquip = rng();
+    let airline, duration, equip, arr;
+    if(dist !== null){
+      airline = pickCarrier(orig, dest, uAirline);
+      duration = elapsedMinutes(dist, uDuration);
+      equip = equipmentFor(dist, uEquip);
+      // Arrival is shown in the destination's LOCAL time, like a real display.
+      arr = dep + duration + tzShiftMinutes(orig, dest, flightDate);
+    } else { // an airport without coordinates keeps the original generic generation
+      airline = AIRLINES[Math.floor(uAirline*AIRLINES.length)];
+      duration = 65 + Math.floor(uDuration*220);
+      equip = EQUIP[Math.floor(uEquip*EQUIP.length)];
+      arr = dep + duration;
+    }
     const classAvail = CLASSES.map(c => ({ cls:c, seats: Math.floor(rng()*10) }));
     // Codeshare: real availability often shows a flight marketed by one carrier but
     // operated by another. Derived from a SEPARATE rng stream seeded off this flight's
     // own identity (not the shared `rng` passed in) so adding this can't shift any other
-    // draw from that stream - every other generated field, and every flight generated
-    // after this one, stays byte-for-byte unaffected by this feature existing at all.
+    // draw from that stream.
     const csRng = mulberry32(hashStr(`CS${airline}${flightNum}${orig}${dest}${dep}`));
     let operatingAirline = null, operatingFlightNum = null;
     if(csRng() < CODESHARE.chance){
-      const others = AIRLINES.filter(a => a !== airline);
-      operatingAirline = others[Math.floor(csRng()*others.length)];
-      operatingFlightNum = 100 + Math.floor(csRng()*2899);
+      // Alliance partners only, and the partner must itself fly this route (see geo.py).
+      operatingAirline = codesharePartner(orig, dest, airline, csRng());
+      if(operatingAirline) operatingFlightNum = 100 + Math.floor(csRng()*2899);
     }
     return { airline, flightNum, dep, arr, duration, equip, classAvail, orig, dest, operatingAirline, operatingFlightNum };
   }
@@ -298,7 +468,7 @@
     let flights = [];
     let dep = 300 + Math.floor(rng()*90);
     for(let i=0;i<numFlights;i++){
-      flights.push({ line:i+1, ...genFlight(rng, dep, orig, dest) });
+      flights.push({ line:i+1, ...genFlight(rng, dep, orig, dest, dinfo.date) });
       dep += 55 + Math.floor(rng()*95);
       if(dep > 1380) dep = 300 + Math.floor(rng()*60);
     }
@@ -313,19 +483,26 @@
     for(let i=0;i<2;i++){
       let via = orig;
       if(airportCodes.length){
+        let firstUVia = 0;
         for(let tries=0; tries<10 && (via===orig || via===dest); tries++){
-          via = airportCodes[Math.floor(rng()*airportCodes.length)];
+          const uVia = rng();
+          if(tries === 0) firstUVia = uVia;
+          via = airportCodes[Math.floor(uVia*airportCodes.length)];
         }
+        // Same draws as always (stream untouched), but the connection point is a real hub
+        // that makes geographic sense for this city pair, never a random airstrip.
+        const hubs = viaCandidates(orig, dest);
+        if(hubs.length) via = hubs[Math.floor(firstUVia*hubs.length)];
       }
       const dep1 = 300 + Math.floor(rng()*600);
-      const leg1 = genFlight(rng, dep1, orig, via);
+      const leg1 = genFlight(rng, dep1, orig, via, dinfo.date);
       // Layover always clears whatever MCT this specific via-airport requires (domestic or
       // international) so these 2 generated connections stay guaranteed-sellable regardless
       // of which via-airport got picked above - the +15 floor plus the existing 135-wide
       // spread keeps the same "generous, obviously workable" feel the flat 45-180 range had.
       const mct = requiredMct(orig, via, dest);
       const layover = mct + 15 + Math.floor(rng()*135);
-      const leg2 = genFlight(rng, leg1.arr + layover, via, dest);
+      const leg2 = genFlight(rng, leg1.arr + layover, via, dest, dinfo.date);
       flights.push({ line: nextLine++, ...leg1 });
       flights.push({ line: nextLine++, ...leg2 });
     }
@@ -379,7 +556,7 @@
     for(let i=0;i<7;i++){
       const d = new Date(startInfo.date.getTime());
       d.setDate(d.getDate()+i);
-      days.push({ day: d.getDate(), mon: MONTHS[d.getMonth()], year: d.getFullYear(), weekday: WEEKDAYS[d.getDay()] });
+      days.push({ day: d.getDate(), mon: MONTHS[d.getMonth()], year: d.getFullYear(), weekday: WEEKDAYS[d.getDay()], date: d });
     }
 
     print(`** SCHEDULE **  ${orig}-${dest}  ${days[0].day}${days[0].mon}${days[0].year} - ${days[6].day}${days[6].mon}${days[6].year}`, 'hd');
@@ -393,7 +570,7 @@
       print(`${pad(day.day,2)}${day.mon} ${day.weekday}`, 'hd');
       print(`  FLT       DEP    ARR      ELAPSED EQP`, 'dim');
       for(let i=0;i<numFlights;i++){
-        const f = genFlight(rng, dep, orig, dest);
+        const f = genFlight(rng, dep, orig, dest, day.date);
         const elapsed = `${Math.floor(f.duration/60)}:${String(f.duration%60).padStart(2,'0')}`;
         print(`  ${f.airline} ${pad(f.flightNum,4)}  ${pad(minutesToClock(f.dep),6)} ${pad(formatArrival(f.dep,f.arr),8)} ${pad(elapsed,7)} ${f.equip}`);
         if(f.operatingAirline){
@@ -426,7 +603,7 @@
     for(let offset=-3; offset<=3; offset++){
       const d = new Date(anchor.date.getTime());
       d.setDate(d.getDate()+offset);
-      days.push({ day: d.getDate(), mon: MONTHS[d.getMonth()], year: d.getFullYear(), weekday: WEEKDAYS[d.getDay()] });
+      days.push({ day: d.getDate(), mon: MONTHS[d.getMonth()], year: d.getFullYear(), weekday: WEEKDAYS[d.getDay()], date: d });
     }
 
     print(`** FLEXIBLE DATE AVAILABILITY **  ${orig}-${dest}  (${days[0].day}${days[0].mon}${days[0].year} - ${days[6].day}${days[6].mon}${days[6].year})`, 'hd');
@@ -440,12 +617,12 @@
       let dep = 300 + Math.floor(rng()*90);
       const flights = [];
       for(let i=0;i<numFlights;i++){
-        flights.push(genFlight(rng, dep, orig, dest));
+        flights.push(genFlight(rng, dep, orig, dest, day.date));
         dep += 55 + Math.floor(rng()*95);
         if(dep > 1380) dep = 300 + Math.floor(rng()*60);
       }
       // Same distance-roll-then-per-class-multiplier approach fareQuoteShop uses.
-      const dist = FARE_FORMULA.distanceMin + Math.floor(rng()*FARE_FORMULA.distanceRange);
+      const dist = fareDistance(orig, dest, FARE_FORMULA.distanceMin + Math.floor(rng()*FARE_FORMULA.distanceRange));
       let best = null;
       for(const f of flights){
         for(const c of f.classAvail){
@@ -654,7 +831,7 @@
     }
 
     const rng = mulberry32(hashStr(`FQ${orig}${dest}`));
-    const dist = FARE_FORMULA.distanceMin + Math.floor(rng()*FARE_FORMULA.distanceRange);
+    const dist = fareDistance(orig, dest, FARE_FORMULA.distanceMin + Math.floor(rng()*FARE_FORMULA.distanceRange));
 
     print(`** FARE QUOTE SHOP **  ${orig}-${dest}`, 'hd');
     print(`  ${cityName(orig)}  TO  ${cityName(dest)}`, 'dim');
@@ -665,7 +842,7 @@
       const baseFare = Math.round((FARE_FORMULA.baseFareCoefficient + dist*FARE_FORMULA.baseFarePerMile) * mult);
 
       const numTaxes = FARE_FORMULA.minTaxes + Math.floor(rng()*FARE_FORMULA.additionalTaxesRange);
-      const pool = TAX_POOL.slice().sort(() => rng()-0.5).slice(0, numTaxes);
+      const pool = (touchesUS(orig, dest) ? TAX_POOL : TAX_POOL_NON_US).slice().sort(() => rng()-0.5).slice(0, numTaxes);
       let taxTotal = 0;
       for(const t of pool){
         taxTotal += Math.round((FARE_FORMULA.taxAmountMin + rng()*FARE_FORMULA.taxAmountRange) * 100)/100;
@@ -723,7 +900,7 @@
     let baseFare = 0;
     for(const s of p.segments){
       const mult = CLASS_FARE_MULT[s.cls] || 1.4;
-      const dist = FARE_FORMULA.distanceMin + Math.floor(rng()*FARE_FORMULA.distanceRange);
+      const dist = fareDistance(s.orig, s.dest, FARE_FORMULA.distanceMin + Math.floor(rng()*FARE_FORMULA.distanceRange));
       const perSeat = (FARE_FORMULA.baseFareCoefficient + dist*FARE_FORMULA.baseFarePerMile) * mult;
       const childSeats = Math.min(childCount, s.seats);
       const adultSeats = s.seats - childSeats;
@@ -732,7 +909,8 @@
     if(corporate){ baseFare = Math.round(baseFare * (1 - corporate.discount)); }
 
     const numTaxes = FARE_FORMULA.minTaxes + Math.floor(rng()*FARE_FORMULA.additionalTaxesRange);
-    const pool = TAX_POOL.slice().sort(() => rng()-0.5).slice(0, numTaxes);
+    const usTrip = p.segments.some(sg => touchesUS(sg.orig, sg.dest));
+    const pool = (usTrip ? TAX_POOL : TAX_POOL_NON_US).slice().sort(() => rng()-0.5).slice(0, numTaxes);
     const taxes = [];
     let taxTotal = 0;
     for(const t of pool){
@@ -1967,15 +2145,25 @@
 
     if(!p.locator) p.locator = genLocator();
 
+    // Airline-initiated events (carrier cancellation, schedule change, waitlist clearing) can
+    // only reach a booking that already sits in storage: a real airline never changes a flight
+    // in the same instant an agent creates the booking. So they're rolled only when this save
+    // follows a retrieval (*{LOCATOR} / queue) of an already-saved PNR - the flag is consumed
+    // here, so a brand-new booking's ER/TKTT/ET flow is never ambushed by one.
+    const airlineEventsDue = !!p.retrievedFromHistory;
+    delete p.retrievedFromHistory;
+
     if(cancelling){
       logActivity(`PNR CANCELLED (${mode}) - ALL SEGMENTS REMOVED - RLOC ${p.locator}`);
       state.history[p.locator] = JSON.parse(JSON.stringify(p));
       print('PNR CANCELLED - ALL ITINERARY SEGMENTS REMOVED', 'hd');
       print(`  RLOC: ${p.locator}`);
     } else {
-      applyFlightCancellation(p);
-      applyScheduleChanges(p);
-      applyWaitlistClearing(p);
+      if(airlineEventsDue){
+        applyFlightCancellation(p);
+        applyScheduleChanges(p);
+        applyWaitlistClearing(p);
+      }
       logActivity(`PNR SAVED (${mode}) - RLOC ${p.locator}`);
       state.history[p.locator] = JSON.parse(JSON.stringify(p));
 
@@ -2007,6 +2195,7 @@
     const rec = state.history[loc];
     if(!rec){ printErr('RECORD LOCATOR NOT FOUND'); return; }
     state.pnr = JSON.parse(JSON.stringify(rec));
+    state.pnr.retrievedFromHistory = true;
     print(`PNR ${loc} RETRIEVED`);
     logActivity(`PNR RETRIEVED - RLOC ${loc}`);
     refreshAndPrintPNR();
@@ -2164,6 +2353,7 @@
     if(!rec){ printErr(`QUEUE ${num} REFERENCED UNKNOWN RECORD ${loc}`); return; }
 
     state.pnr = JSON.parse(JSON.stringify(rec));
+    state.pnr.retrievedFromHistory = true;
     print(`PNR ${loc} RETRIEVED FROM QUEUE ${num} - ${q.length} REMAINING`);
     logActivity(`RETRIEVED FROM QUEUE ${num}`);
     refreshAndPrintPNR();
@@ -2489,9 +2679,9 @@
 
   // ---------- boot ----------
   function boot(){
-    print('G*D*S*  T*R*A*I*N*E*R*  -----------------------------------------------', 'hd');
-    print('                        GLOBAL DISTRIBUTION SYSTEM - TERMINAL EMULATION');
-    print('                        -----------------------------------------------');
+    print('GDS TRAINER', 'hd');
+    print('GLOBAL DISTRIBUTION SYSTEM - TERMINAL EMULATION', 'dim');
+    print('-----------------------------------------------', 'dim');
     printBlank();
     print('NOT SIGNED IN', 'dim');
     print('TYPE SI TO SIGN IN   ·   HELP FOR COMMAND REFERENCE', 'dim');

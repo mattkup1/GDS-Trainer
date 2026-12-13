@@ -79,13 +79,13 @@ SCENARIOS: list[Scenario] = [
             Step("S15AUGDFWORD", expect_contains=["NOT SIGNED IN"]),
             SIGN_IN,
             # Reuses genAvailability's exact per-date seed, so 15AUG's block reproduces the
-            # same known flight (AK 2265, 539A-720A) AVAIL_DFW_ORD already relies on -
+            # same known flight (AA 2265, 539A-754A) AVAIL_DFW_ORD already relies on -
             # confirming this is the same underlying schedule, just without booking columns.
             Step(
                 "S15AUGDFWORD",
                 expect_contains=[
                     "SCHEDULE", "DFW-ORD", "15AUG2026 - 21AUG2026",
-                    "AK 2265", "539A", "720A",
+                    "AA 2265", "539A", "754A",
                 ],
                 expect_not_contains=["SELL WITH", "SELL CONNECTION"],
             ),
@@ -140,29 +140,32 @@ SCENARIOS: list[Scenario] = [
         "availability_filters_by_airline_and_departure_time",
         [
             SIGN_IN,
-            # Line 1 of DFW-ORD 15AUG is AK 2265 (539A) - empirically confirmed, same as the
-            # codeshare/schedule scenarios rely on.
+            # DFW-ORD 15AUG nonstops (route-aware carriers, see geo.py): line 1 AA 2265 (539A),
+            # line 2 UA 2561 (649A), ..., line 5 F9 2952 (1144A) - empirically confirmed, same as
+            # the codeshare/schedule scenarios rely on.
             Step(
-                "A15AUGDFWORD¥AK",
-                expect_contains=["FILTERED: AIRLINE AK", "AK 2265"],
-                expect_not_contains=["TP 2561"],
+                "A15AUGDFWORD¥AA",
+                expect_contains=["FILTERED: AIRLINE AA", "AA 2265"],
+                expect_not_contains=["UA 2561"],
             ),
             # ASCII "/" fallback for the airline-filter separator.
-            Step("A15AUGDFWORD/AK", expect_contains=["FILTERED: AIRLINE AK", "AK 2265"]),
+            Step("A15AUGDFWORD/AA", expect_contains=["FILTERED: AIRLINE AA", "AA 2265"]),
             Step(
                 "A15AUGDFWORD11A",
                 expect_contains=["FILTERED: DEPARTING AFTER 1100A"],
-                expect_not_contains=["AK 2265", "TP 2561"],
+                expect_not_contains=["AA 2265", "UA 2561"],
             ),
             Step(
-                "A15AUGDFWORD11A¥LO",
-                expect_contains=["DEPARTING AFTER 1100A", "AIRLINE LO", "LO 2952"],
+                "A15AUGDFWORD11A¥F9",
+                expect_contains=["DEPARTING AFTER 1100A", "AIRLINE F9", "F9 2952"],
             ),
             Step("A15AUGDFWORD¥ZZ", expect_contains=["NO AVAILABILITY FOR REQUESTED CRITERIA"]),
+            # AK (Air Asia's old slot in the unfiltered data) doesn't serve DFW-ORD at all now.
+            Step("A15AUGDFWORD¥AK", expect_contains=["NO AVAILABILITY FOR REQUESTED CRITERIA"]),
             Step("A15AUGDFWORD13P", expect_contains=["INVALID TIME"]),
             # A filtered display renumbers from 1 - what's on screen is what's sellable.
-            Step("A15AUGDFWORD¥LO", expect_contains=[" 1  LO 2952"]),
-            Step("01Y1", expect_contains=["SEGMENT SOLD", "LO2952"]),
+            Step("A15AUGDFWORD¥F9", expect_contains=[" 1  F9 2952"]),
+            Step("01Y1", expect_contains=["SEGMENT SOLD", "F92952"]),
             # Return availability takes the same filters.
             Step("1R20AUG¥ZZ", expect_contains=["NO AVAILABILITY FOR REQUESTED CRITERIA"]),
         ],
@@ -171,17 +174,17 @@ SCENARIOS: list[Scenario] = [
         "codeshare_flight_shown_and_carried_through_to_pnr",
         [
             SIGN_IN,
-            # Line 1 (AK2265, DFW-ORD 15AUG) is empirically confirmed to be a codeshare
-            # operated by Southwest (WN1018) - the codeshare roll is seeded off the
-            # flight's own identity (_gen_flight/genFlight's derived csRng), independent
-            # of the shared per-search rng stream, so this is stable regardless of what
-            # else this route/date generates.
+            # Line 1 (AS686, DFW-ORD 17AUG) is empirically confirmed to be a codeshare
+            # operated by its alliance partner American (AA808) - the codeshare roll is seeded
+            # off the flight's own identity (_gen_flight/genFlight's derived csRng),
+            # independent of the shared per-search rng stream, so this is stable regardless of
+            # what else this route/date generates. Real codeshares are alliance partners only.
             Step(
-                "A15AUGDFWORD",
-                expect_contains=["AIR AVAILABILITY", "OPERATED BY", "WN1018"],
+                "A17AUGDFWORD",
+                expect_contains=["AIR AVAILABILITY", "OPERATED BY American Airlines", "AA808"],
             ),
             SELL_1_SEAT,
-            Step("*R", expect_contains=["OPR BY WN1018"]),
+            Step("*R", expect_contains=["OPR BY AA808"]),
         ],
     ),
     Scenario(
@@ -692,12 +695,15 @@ SCENARIOS: list[Scenario] = [
     Scenario(
         "schedule_change_auto_queues_and_clears_on_repricing",
         [
-            # DFW-ORD 5NOV, line 1 (LA614) is empirically confirmed to deterministically
+            # DFW-ORD 7OCT, line 1 (DL 1952) is empirically confirmed to deterministically
             # trigger a schedule change (seeded off flight+route+date identity, not the
             # PNR's locator - see spec/reference-data.json's scheduleChange and the
-            # apply_schedule_changes/applyScheduleChanges rationale comment).
+            # apply_schedule_changes/applyScheduleChanges rationale comment). Airline-initiated
+            # events only reach a booking that is already in storage, so the change surfaces on
+            # the first save after the PNR is RETRIEVED - never on the brand-new booking's own
+            # first ER (asserted below, since that is the flow every demo starts with).
             SIGN_IN,
-            Step("A5NOVDFWORD", expect_contains=["AIR AVAILABILITY", "DFW-ORD"]),
+            Step("A7OCTDFWORD", expect_contains=["AIR AVAILABILITY", "DFW-ORD"]),
             Step("01Y1", expect_contains=["SEGMENT SOLD"]),
             NAME_SMITH,
             PHONE_VALID,
@@ -705,12 +711,16 @@ SCENARIOS: list[Scenario] = [
             PRICE,
             TICKETING_AT_WILL,
             FOP_CASH,
-            # The mutation itself is silent (no dedicated print) - but ER always redisplays
-            # the PNR afterward, and that redisplay is exactly where the alert surfaces.
             Step(
                 "ER",
-                expect_contains=["END OF TRANSACTION COMPLETE", "SCHEDULE CHANGE ON FILE"],
+                expect_contains=["END OF TRANSACTION COMPLETE"],
+                expect_not_contains=["SCHEDULE CHANGE ON FILE"],
             ),
+            # Later: the booking is pulled up again and re-saved - now the airline's change lands.
+            Step("*{RLOC}", expect_contains=["RETRIEVED"], expect_not_contains=["SCHEDULE CHANGE ON FILE"]),
+            # The mutation itself is silent (no dedicated print) - but ER always redisplays
+            # the PNR afterward, and that redisplay is exactly where the alert surfaces.
+            Step("ER", expect_contains=["END OF TRANSACTION COMPLETE", "SCHEDULE CHANGE ON FILE"]),
             Step("QC1", expect_contains=["SCHEDULE CHANGE"]),
             Step(
                 "*R",
@@ -724,12 +734,13 @@ SCENARIOS: list[Scenario] = [
     Scenario(
         "waitlist_clearing_auto_queues_and_shows_once",
         [
-            # DFW-ORD 20SEP, line 1 class J is empirically confirmed to have 0 seats (instant
+            # DFW-ORD 5NOV, line 1 class J is empirically confirmed to have 0 seats (instant
             # HL on sell) and to deterministically clear (seeded off flight+route+class+date
             # identity, not the PNR's locator - see spec/reference-data.json's waitlistClear
-            # and the apply_waitlist_clearing/applyWaitlistClearing rationale comment).
+            # and the apply_waitlist_clearing/applyWaitlistClearing rationale comment). Like a
+            # schedule change, it only reaches a booking already in storage (retrieve, then ER).
             SIGN_IN,
-            Step("A20SEPDFWORD", expect_contains=["AIR AVAILABILITY", "DFW-ORD"]),
+            Step("A5NOVDFWORD", expect_contains=["AIR AVAILABILITY", "DFW-ORD"]),
             Step("01J1", expect_contains=["SEGMENT WAITLISTED", "HL"]),
             NAME_SMITH,
             PHONE_VALID,
@@ -737,6 +748,8 @@ SCENARIOS: list[Scenario] = [
             PRICE,
             TICKETING_AT_WILL,
             FOP_CASH,
+            Step("ER", expect_contains=["END OF TRANSACTION COMPLETE", "HL1"], expect_not_contains=["WAITLIST CLEARED"]),
+            Step("*{RLOC}", expect_contains=["RETRIEVED"]),
             # The mutation itself is silent (no dedicated print) - but ER always redisplays
             # the PNR afterward, and that redisplay is exactly where the notice surfaces, this
             # time as a one-time notice (not "until resolved" - no re-price is needed).

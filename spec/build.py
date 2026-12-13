@@ -33,6 +33,13 @@ TARGETS = [
         "// Edit spec/airports.json and re-run spec/build.py, don't hand-edit this file.",
     ),
     (
+        "geo.json",
+        "geo.js",
+        "GEO_DATA",
+        "// Auto-generated from spec/geo.json - edit that file and re-run\n"
+        "// spec/build.py, don't hand-edit this file.",
+    ),
+    (
         "reference-data.json",
         "reference-data.js",
         "REFERENCE_DATA",

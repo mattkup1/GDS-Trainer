@@ -59,6 +59,11 @@
     {"code": "YQ", "label": "CARRIER-IMPOSED SURCHARGE"},
     {"code": "YR", "label": "CARRIER-IMPOSED SURCHARGE"}
   ],
+  "taxPoolNonUS": [
+    {"code": "YQ", "label": "CARRIER-IMPOSED SURCHARGE"},
+    {"code": "YR", "label": "CARRIER-IMPOSED SURCHARGE"},
+    {"code": "XT", "label": "AIRPORT AND GOVERNMENT TAXES"}
+  ],
   "fareFormula": {
     "baseFareCoefficient": 45,
     "baseFarePerMile": 0.35,
@@ -68,10 +73,11 @@
     "additionalTaxesRange": 3,
     "taxAmountMin": 3,
     "taxAmountRange": 22,
-    "childFareMultiplier": 0.75
+    "childFareMultiplier": 0.75,
+    "distanceExponent": 0.82
   },
   "scheduleChange": {
-    "chance": 0.35,
+    "chance": 0.12,
     "minShiftMinutes": 30,
     "maxShiftMinutes": 180
   },

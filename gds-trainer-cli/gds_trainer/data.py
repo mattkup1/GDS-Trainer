@@ -17,6 +17,7 @@ WEEKDAYS = _DATA["weekdays"]
 # spec/airlines.json (code -> {name, numericCode}) - kept as three derived
 # views since that's how callers already import these names.
 AIRLINES = list(_AIRLINES_DATA.keys())
+AIRLINE_INFO = _AIRLINES_DATA
 AIRLINE_NUMERIC_CODES = {code: info["numericCode"] for code, info in _AIRLINES_DATA.items()}
 AIRLINE_NAMES = {code: info["name"] for code, info in _AIRLINES_DATA.items()}
 EQUIP = _DATA["equipment"]
@@ -24,6 +25,7 @@ SEAT_LAYOUTS = _DATA["seatLayouts"]
 CLASSES = _DATA["classes"]
 CLASS_FARE_MULT = _DATA["classFareMultipliers"]
 TAX_POOL = _DATA["taxPool"]
+TAX_POOL_NON_US = _DATA["taxPoolNonUS"]
 FARE_FORMULA = _DATA["fareFormula"]
 SCHEDULE_CHANGE = _DATA["scheduleChange"]
 WAITLIST_CLEAR = _DATA["waitlistClear"]

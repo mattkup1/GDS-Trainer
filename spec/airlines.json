@@ -1,370 +1,608 @@
 {
   "6E": {
     "name": "IndiGo",
-    "numericCode": "312"
+    "numericCode": "312",
+    "country": "India",
+    "longHaul": false
   },
   "6H": {
     "name": "Israir Airlines",
-    "numericCode": "293"
+    "numericCode": "293",
+    "country": "Israel",
+    "longHaul": false
   },
   "7C": {
     "name": "Jeju Air",
-    "numericCode": "806"
+    "numericCode": "806",
+    "country": "South Korea",
+    "longHaul": false
   },
   "AA": {
     "name": "American Airlines",
-    "numericCode": "001"
+    "numericCode": "001",
+    "country": "United States",
+    "longHaul": true,
+    "alliance": "OW"
   },
   "AC": {
     "name": "Air Canada",
-    "numericCode": "014"
+    "numericCode": "014",
+    "country": "Canada",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "AD": {
     "name": "Azul",
-    "numericCode": "577"
+    "numericCode": "577",
+    "country": "Brazil",
+    "longHaul": false
   },
   "AF": {
     "name": "Air France",
-    "numericCode": "057"
+    "numericCode": "057",
+    "country": "France",
+    "longHaul": true,
+    "alliance": "SKY"
   },
   "AI": {
     "name": "Air India",
-    "numericCode": "098"
+    "numericCode": "098",
+    "country": "India",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "AK": {
     "name": "AirAsia",
-    "numericCode": "457"
+    "numericCode": "457",
+    "country": "Malaysia",
+    "longHaul": false
   },
   "AM": {
     "name": "Aeromexico",
-    "numericCode": "139"
+    "numericCode": "139",
+    "country": "Mexico",
+    "longHaul": true,
+    "alliance": "SKY"
   },
   "AR": {
     "name": "Aerolineas Argentinas",
-    "numericCode": "044"
+    "numericCode": "044",
+    "country": "Argentina",
+    "longHaul": true,
+    "alliance": "SKY"
   },
   "AS": {
     "name": "Alaska Airlines",
-    "numericCode": "027"
+    "numericCode": "027",
+    "country": "United States",
+    "longHaul": false,
+    "alliance": "OW"
   },
   "AT": {
     "name": "Royal Air Maroc",
-    "numericCode": "147"
+    "numericCode": "147",
+    "country": "Morocco",
+    "longHaul": false
   },
   "AV": {
     "name": "Avianca",
-    "numericCode": "134"
+    "numericCode": "134",
+    "country": "Colombia",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "AY": {
     "name": "Finnair",
-    "numericCode": "105"
+    "numericCode": "105",
+    "country": "Finland",
+    "longHaul": true,
+    "alliance": "OW"
   },
   "AZ": {
     "name": "ITA Airways",
-    "numericCode": "055"
+    "numericCode": "055",
+    "country": "Italy",
+    "longHaul": true
   },
   "B6": {
     "name": "JetBlue Airways",
-    "numericCode": "279"
+    "numericCode": "279",
+    "country": "United States",
+    "longHaul": false
   },
   "BA": {
     "name": "British Airways",
-    "numericCode": "125"
+    "numericCode": "125",
+    "country": "United Kingdom",
+    "longHaul": true,
+    "alliance": "OW"
   },
   "BR": {
     "name": "EVA Air",
-    "numericCode": "695"
+    "numericCode": "695",
+    "country": "Taiwan",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "BT": {
     "name": "airBaltic",
-    "numericCode": "657"
+    "numericCode": "657",
+    "country": "Latvia",
+    "longHaul": false
   },
   "CA": {
     "name": "Air China",
-    "numericCode": "999"
+    "numericCode": "999",
+    "country": "China",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "CI": {
     "name": "China Airlines",
-    "numericCode": "297"
+    "numericCode": "297",
+    "country": "Taiwan",
+    "longHaul": true,
+    "alliance": "SKY"
   },
   "CM": {
     "name": "Copa Airlines",
-    "numericCode": "230"
+    "numericCode": "230",
+    "country": "Panama",
+    "longHaul": false,
+    "alliance": "STAR"
   },
   "CX": {
     "name": "Cathay Pacific",
-    "numericCode": "160"
+    "numericCode": "160",
+    "country": "Hong Kong",
+    "longHaul": true,
+    "alliance": "OW"
   },
   "CZ": {
     "name": "China Southern Airlines",
-    "numericCode": "784"
+    "numericCode": "784",
+    "country": "China",
+    "longHaul": true
   },
   "DE": {
     "name": "Condor",
-    "numericCode": "881"
+    "numericCode": "881",
+    "country": "Germany",
+    "longHaul": true
   },
   "DL": {
     "name": "Delta Air Lines",
-    "numericCode": "006"
+    "numericCode": "006",
+    "country": "United States",
+    "longHaul": true,
+    "alliance": "SKY"
   },
   "DY": {
     "name": "Norwegian Air Shuttle",
-    "numericCode": "943"
+    "numericCode": "943",
+    "country": "Norway",
+    "longHaul": false
   },
   "EI": {
     "name": "Aer Lingus",
-    "numericCode": "053"
+    "numericCode": "053",
+    "country": "Ireland",
+    "longHaul": true
   },
   "EK": {
     "name": "Emirates",
-    "numericCode": "176"
+    "numericCode": "176",
+    "country": "United Arab Emirates",
+    "longHaul": true
   },
   "ET": {
     "name": "Ethiopian Airlines",
-    "numericCode": "071"
+    "numericCode": "071",
+    "country": "Ethiopia",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "EW": {
     "name": "Eurowings",
-    "numericCode": "104"
+    "numericCode": "104",
+    "country": "Germany",
+    "longHaul": false
   },
   "EY": {
     "name": "Etihad Airways",
-    "numericCode": "607"
+    "numericCode": "607",
+    "country": "United Arab Emirates",
+    "longHaul": true
   },
   "F9": {
     "name": "Frontier Airlines",
-    "numericCode": "351"
+    "numericCode": "351",
+    "country": "United States",
+    "longHaul": false
   },
   "FI": {
     "name": "Icelandair",
-    "numericCode": "108"
+    "numericCode": "108",
+    "country": "Iceland",
+    "longHaul": true
   },
   "FJ": {
     "name": "Fiji Airways",
-    "numericCode": "260"
+    "numericCode": "260",
+    "country": "Fiji",
+    "longHaul": true,
+    "alliance": "OW"
   },
   "FR": {
     "name": "Ryanair",
-    "numericCode": "617"
+    "numericCode": "617",
+    "country": "Ireland",
+    "longHaul": false
   },
   "FZ": {
     "name": "flydubai",
-    "numericCode": "141"
+    "numericCode": "141",
+    "country": "United Arab Emirates",
+    "longHaul": false
   },
   "G4": {
     "name": "Allegiant Air",
-    "numericCode": "337"
+    "numericCode": "337",
+    "country": "United States",
+    "longHaul": false,
+    "domesticOnly": true
   },
   "GF": {
     "name": "Gulf Air",
-    "numericCode": "072"
+    "numericCode": "072",
+    "country": "Bahrain",
+    "longHaul": false
   },
   "H2": {
     "name": "Sky Airline",
-    "numericCode": "907"
+    "numericCode": "907",
+    "country": "Chile",
+    "longHaul": false
   },
   "HA": {
     "name": "Hawaiian Airlines",
-    "numericCode": "173"
+    "numericCode": "173",
+    "country": "United States",
+    "longHaul": false,
+    "mustTouch": [
+      "HNL",
+      "OGG",
+      "KOA",
+      "LIH",
+      "ITO"
+    ]
   },
   "IB": {
     "name": "Iberia",
-    "numericCode": "075"
+    "numericCode": "075",
+    "country": "Spain",
+    "longHaul": true,
+    "alliance": "OW"
   },
   "IZ": {
     "name": "Arkia Israeli Airlines",
-    "numericCode": "238"
+    "numericCode": "238",
+    "country": "Israel",
+    "longHaul": false
   },
   "JL": {
     "name": "Japan Airlines",
-    "numericCode": "131"
+    "numericCode": "131",
+    "country": "Japan",
+    "longHaul": true,
+    "alliance": "OW"
   },
   "JQ": {
     "name": "Jetstar Airways",
-    "numericCode": "041"
+    "numericCode": "041",
+    "country": "Australia",
+    "longHaul": false
   },
   "KE": {
     "name": "Korean Air",
-    "numericCode": "180"
+    "numericCode": "180",
+    "country": "South Korea",
+    "longHaul": true,
+    "alliance": "SKY"
   },
   "KL": {
     "name": "KLM",
-    "numericCode": "074"
+    "numericCode": "074",
+    "country": "Netherlands",
+    "longHaul": true,
+    "alliance": "SKY"
   },
   "KQ": {
     "name": "Kenya Airways",
-    "numericCode": "706"
+    "numericCode": "706",
+    "country": "Kenya",
+    "longHaul": true,
+    "alliance": "SKY"
   },
   "KU": {
     "name": "Kuwait Airways",
-    "numericCode": "229"
+    "numericCode": "229",
+    "country": "Kuwait",
+    "longHaul": true
   },
   "LA": {
     "name": "LATAM Airlines",
-    "numericCode": "045"
+    "numericCode": "045",
+    "country": "Chile",
+    "longHaul": true
   },
   "LH": {
     "name": "Lufthansa",
-    "numericCode": "220"
+    "numericCode": "220",
+    "country": "Germany",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "LO": {
     "name": "LOT Polish Airlines",
-    "numericCode": "080"
+    "numericCode": "080",
+    "country": "Poland",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "LX": {
     "name": "Swiss International Air Lines",
-    "numericCode": "724"
+    "numericCode": "724",
+    "country": "Switzerland",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "LY": {
     "name": "El Al",
-    "numericCode": "114"
+    "numericCode": "114",
+    "country": "Israel",
+    "longHaul": true
   },
   "MH": {
     "name": "Malaysia Airlines",
-    "numericCode": "232"
+    "numericCode": "232",
+    "country": "Malaysia",
+    "longHaul": true,
+    "alliance": "OW"
   },
   "MS": {
     "name": "EgyptAir",
-    "numericCode": "077"
+    "numericCode": "077",
+    "country": "Egypt",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "MU": {
     "name": "China Eastern Airlines",
-    "numericCode": "781"
+    "numericCode": "781",
+    "country": "China",
+    "longHaul": true,
+    "alliance": "SKY"
   },
   "NH": {
     "name": "All Nippon Airways",
-    "numericCode": "205"
+    "numericCode": "205",
+    "country": "Japan",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "NX": {
     "name": "Air Macau",
-    "numericCode": "675"
+    "numericCode": "675",
+    "country": "Macau",
+    "longHaul": false
   },
   "NZ": {
     "name": "Air New Zealand",
-    "numericCode": "086"
+    "numericCode": "086",
+    "country": "New Zealand",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "OS": {
     "name": "Austrian Airlines",
-    "numericCode": "257"
+    "numericCode": "257",
+    "country": "Austria",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "OZ": {
     "name": "Asiana Airlines",
-    "numericCode": "988"
+    "numericCode": "988",
+    "country": "South Korea",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "PC": {
     "name": "Pegasus Airlines",
-    "numericCode": "250"
+    "numericCode": "250",
+    "country": "Turkey",
+    "longHaul": false
   },
   "PG": {
     "name": "Bangkok Airways",
-    "numericCode": "829"
+    "numericCode": "829",
+    "country": "Thailand",
+    "longHaul": false
   },
   "PR": {
     "name": "Philippine Airlines",
-    "numericCode": "079"
+    "numericCode": "079",
+    "country": "Philippines",
+    "longHaul": true
   },
   "QF": {
     "name": "Qantas",
-    "numericCode": "081"
+    "numericCode": "081",
+    "country": "Australia",
+    "longHaul": true,
+    "alliance": "OW"
   },
   "QR": {
     "name": "Qatar Airways",
-    "numericCode": "157"
+    "numericCode": "157",
+    "country": "Qatar",
+    "longHaul": true,
+    "alliance": "OW"
   },
   "RJ": {
     "name": "Royal Jordanian",
-    "numericCode": "512"
+    "numericCode": "512",
+    "country": "Jordan",
+    "longHaul": true,
+    "alliance": "OW"
   },
   "SA": {
     "name": "South African Airways",
-    "numericCode": "083"
+    "numericCode": "083",
+    "country": "South Africa",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "SG": {
     "name": "SpiceJet",
-    "numericCode": "803"
+    "numericCode": "803",
+    "country": "India",
+    "longHaul": false
   },
   "SN": {
     "name": "Brussels Airlines",
-    "numericCode": "082"
+    "numericCode": "082",
+    "country": "Belgium",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "SQ": {
     "name": "Singapore Airlines",
-    "numericCode": "618"
+    "numericCode": "618",
+    "country": "Singapore",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "SU": {
     "name": "Aeroflot",
-    "numericCode": "555"
+    "numericCode": "555",
+    "country": "Russia",
+    "longHaul": true
   },
   "SV": {
     "name": "Saudia",
-    "numericCode": "065"
+    "numericCode": "065",
+    "country": "Saudi Arabia",
+    "longHaul": true,
+    "alliance": "SKY"
   },
   "TG": {
     "name": "Thai Airways",
-    "numericCode": "217"
+    "numericCode": "217",
+    "country": "Thailand",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "TK": {
     "name": "Turkish Airlines",
-    "numericCode": "235"
+    "numericCode": "235",
+    "country": "Turkey",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "TP": {
     "name": "TAP Air Portugal",
-    "numericCode": "047"
+    "numericCode": "047",
+    "country": "Portugal",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "TR": {
     "name": "Scoot",
-    "numericCode": "802"
+    "numericCode": "802",
+    "country": "Singapore",
+    "longHaul": false
   },
   "U2": {
     "name": "easyJet",
-    "numericCode": "888"
+    "numericCode": "888",
+    "country": "United Kingdom",
+    "longHaul": false
   },
   "UA": {
     "name": "United Airlines",
-    "numericCode": "016"
+    "numericCode": "016",
+    "country": "United States",
+    "longHaul": true,
+    "alliance": "STAR"
   },
   "VA": {
     "name": "Virgin Australia",
-    "numericCode": "795"
+    "numericCode": "795",
+    "country": "Australia",
+    "longHaul": false
   },
   "VB": {
     "name": "Viva Aerobus",
-    "numericCode": "583"
+    "numericCode": "583",
+    "country": "Mexico",
+    "longHaul": false
   },
   "VN": {
     "name": "Vietnam Airlines",
-    "numericCode": "738"
+    "numericCode": "738",
+    "country": "Vietnam",
+    "longHaul": true,
+    "alliance": "SKY"
   },
   "VS": {
     "name": "Virgin Atlantic",
-    "numericCode": "932"
+    "numericCode": "932",
+    "country": "United Kingdom",
+    "longHaul": true,
+    "alliance": "SKY"
   },
   "VY": {
     "name": "Vueling",
-    "numericCode": "996"
+    "numericCode": "996",
+    "country": "Spain",
+    "longHaul": false
   },
   "W6": {
     "name": "Wizz Air",
-    "numericCode": "026"
+    "numericCode": "026",
+    "country": "Hungary",
+    "longHaul": false
   },
   "WB": {
     "name": "RwandAir",
-    "numericCode": "785"
+    "numericCode": "785",
+    "country": "Rwanda",
+    "longHaul": false
   },
   "WN": {
     "name": "Southwest Airlines",
-    "numericCode": "526"
+    "numericCode": "526",
+    "country": "United States",
+    "longHaul": false
   },
   "WS": {
     "name": "WestJet",
-    "numericCode": "838"
+    "numericCode": "838",
+    "country": "Canada",
+    "longHaul": true
   },
   "WY": {
     "name": "Oman Air",
-    "numericCode": "910"
+    "numericCode": "910",
+    "country": "Oman",
+    "longHaul": false
   },
   "Y4": {
     "name": "Volaris",
-    "numericCode": "402"
+    "numericCode": "402",
+    "country": "Mexico",
+    "longHaul": false
   }
 }

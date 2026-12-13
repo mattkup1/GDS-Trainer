@@ -19,6 +19,17 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .airports import AIRPORTS, airport_country, city_name
+from .geo import (
+    distance_miles,
+    elapsed_minutes,
+    equipment_for,
+    codeshare_partner,
+    fare_distance,
+    pick_carrier,
+    touches_us,
+    tz_shift_minutes,
+    via_candidates,
+)
 from .data import (
     AIRLINE_NAMES,
     AIRLINE_NUMERIC_CODES,
@@ -45,6 +56,7 @@ from .data import (
     SEGMENT_STATUS_LABELS,
     SSR_CODES,
     TAX_POOL,
+    TAX_POOL_NON_US,
     WAITLIST_CLEAR,
     WEEKDAYS,
 )
@@ -91,12 +103,26 @@ def _first_incomplete_message(rule_key: str) -> str | None:
 # two lines whose cities/times line up and selling both together (see sell_connection
 # below), never a single system-bundled line.
 
-def _gen_flight(rng, dep: int, orig: str, dest: str) -> dict:
-    airline = AIRLINES[int(rng() * len(AIRLINES))]
+def _gen_flight(rng, dep: int, orig: str, dest: str, flight_date=None) -> dict:
+    # Every rng draw below happens in the same order, and the same number of times, as it
+    # always has - geography only *re-maps* each drawn value onto a route-appropriate list
+    # (see geo.py), so seats/departure times/flight numbers for a route+date never move.
+    dist = distance_miles(orig, dest)
+    u_airline = rng()
     flight_num = 100 + int(rng() * 2899)
-    duration = 65 + int(rng() * 220)
-    arr = dep + duration
-    equip = EQUIP[int(rng() * len(EQUIP))]
+    u_duration = rng()
+    u_equip = rng()
+    if dist is not None:
+        airline = pick_carrier(orig, dest, u_airline)
+        duration = elapsed_minutes(dist, u_duration)
+        equip = equipment_for(dist, u_equip)
+        # Arrival is shown in the destination's LOCAL time, like a real display.
+        arr = dep + duration + tz_shift_minutes(orig, dest, flight_date)
+    else:  # an airport without coordinates keeps the original generic generation
+        airline = AIRLINES[int(u_airline * len(AIRLINES))]
+        duration = 65 + int(u_duration * 220)
+        equip = EQUIP[int(u_equip * len(EQUIP))]
+        arr = dep + duration
     class_avail = [{"cls": c, "seats": int(rng() * 10)} for c in CLASSES]
     # Codeshare: real availability often shows a flight marketed by one carrier but
     # operated by another. Derived from a SEPARATE rng stream seeded off this flight's
@@ -107,9 +133,10 @@ def _gen_flight(rng, dep: int, orig: str, dest: str) -> dict:
     operating_airline = None
     operating_flight_num = None
     if cs_rng() < CODESHARE["chance"]:
-        others = [a for a in AIRLINES if a != airline]
-        operating_airline = others[int(cs_rng() * len(others))]
-        operating_flight_num = 100 + int(cs_rng() * 2899)
+        # Alliance partners only, and the partner must itself fly this route (see geo.py).
+        operating_airline = codeshare_partner(orig, dest, airline, cs_rng())
+        if operating_airline:
+            operating_flight_num = 100 + int(cs_rng() * 2899)
     return {
         "airline": airline,
         "flight_num": flight_num,
@@ -230,7 +257,7 @@ def _show_availability(
     flights = []
     dep = 300 + int(rng() * 90)
     for i in range(num_flights):
-        flights.append({"line": i + 1, **_gen_flight(rng, dep, orig, dest)})
+        flights.append({"line": i + 1, **_gen_flight(rng, dep, orig, dest, dinfo.date)})
         dep += 55 + int(rng() * 95)
         if dep > 1380:
             dep = 300 + int(rng() * 60)
@@ -244,20 +271,29 @@ def _show_availability(
     next_line = num_flights + 1
     for _ in range(2):
         via = orig
+        u_via = 0.0
         if airport_codes:
-            for _ in range(10):
+            for i in range(10):
                 if via != orig and via != dest:
                     break
-                via = airport_codes[int(rng() * len(airport_codes))]
+                u_via = rng()
+                if i == 0:
+                    first_u_via = u_via
+                via = airport_codes[int(u_via * len(airport_codes))]
+            # Same draws as always (stream untouched), but the connection point is a real hub
+            # that makes geographic sense for this city pair, never a random airstrip.
+            hubs = via_candidates(orig, dest)
+            if hubs:
+                via = hubs[int(first_u_via * len(hubs))]
         dep1 = 300 + int(rng() * 600)
-        leg1 = _gen_flight(rng, dep1, orig, via)
+        leg1 = _gen_flight(rng, dep1, orig, via, dinfo.date)
         # Layover always clears whatever MCT this specific via-airport requires (domestic or
         # international) so these 2 generated connections stay guaranteed-sellable regardless
         # of which via-airport got picked above - the +15 floor plus the existing 135-wide
         # spread keeps the same "generous, obviously workable" feel the flat 45-180 range had.
         mct = _required_mct(orig, via, dest)
         layover = mct + 15 + int(rng() * 135)
-        leg2 = _gen_flight(rng, leg1["arr"] + layover, via, dest)
+        leg2 = _gen_flight(rng, leg1["arr"] + layover, via, dest, dinfo.date)
         flights.append({"line": next_line, **leg1})
         next_line += 1
         flights.append({"line": next_line, **leg2})
@@ -350,7 +386,7 @@ def gen_schedule(day_str: str, mon_str: str, orig: str, dest: str) -> None:
         print_line(f"{pad(day['day'], 2)}{day['mon']} {day['weekday']}", "hd")
         print_line("  FLT       DEP    ARR      ELAPSED EQP", "dim")
         for _ in range(num_flights):
-            f = _gen_flight(rng, dep, orig, dest)
+            f = _gen_flight(rng, dep, orig, dest, d)
             elapsed = f"{f['duration'] // 60}:{f['duration'] % 60:02d}"
             print_line(
                 f"  {f['airline']} {pad(f['flight_num'], 4)}  {pad(minutes_to_clock(f['dep']), 6)} "
@@ -391,7 +427,7 @@ def gen_flexible_availability(day_str: str, mon_str: str, orig: str, dest: str) 
     for offset in range(-3, 4):
         d = anchor.date + timedelta(days=offset)
         weekday = WEEKDAYS[(d.weekday() + 1) % 7]
-        days.append({"day": d.day, "mon": MONTHS[d.month - 1], "year": d.year, "weekday": weekday})
+        days.append({"day": d.day, "mon": MONTHS[d.month - 1], "year": d.year, "weekday": weekday, "date": d})
 
     print_line(
         f"** FLEXIBLE DATE AVAILABILITY **  {orig}-{dest}  "
@@ -408,12 +444,12 @@ def gen_flexible_availability(day_str: str, mon_str: str, orig: str, dest: str) 
         dep = 300 + int(rng() * 90)
         flights = []
         for _ in range(num_flights):
-            flights.append(_gen_flight(rng, dep, orig, dest))
+            flights.append(_gen_flight(rng, dep, orig, dest, day["date"]))
             dep += 55 + int(rng() * 95)
             if dep > 1380:
                 dep = 300 + int(rng() * 60)
         # Same distance-roll-then-per-class-multiplier approach fare_quote_shop uses.
-        dist = FARE_FORMULA["distanceMin"] + int(rng() * FARE_FORMULA["distanceRange"])
+        dist = fare_distance(orig, dest, FARE_FORMULA["distanceMin"] + int(rng() * FARE_FORMULA["distanceRange"]), FARE_FORMULA["distanceExponent"])
         best = None
         for f in flights:
             for c in f["class_avail"]:
@@ -904,7 +940,7 @@ def fare_quote_shop(orig: str, dest: str, booking_cls: str | None = None) -> Non
         return
 
     rng = mulberry32(hash_str(f"FQ{orig}{dest}"))
-    dist = FARE_FORMULA["distanceMin"] + int(rng() * FARE_FORMULA["distanceRange"])
+    dist = fare_distance(orig, dest, FARE_FORMULA["distanceMin"] + int(rng() * FARE_FORMULA["distanceRange"]), FARE_FORMULA["distanceExponent"])
 
     print_line(f"** FARE QUOTE SHOP **  {orig}-{dest}", "hd")
     print_line(f"  {city_name(orig)}  TO  {city_name(dest)}", "dim")
@@ -915,7 +951,7 @@ def fare_quote_shop(orig: str, dest: str, booking_cls: str | None = None) -> Non
         base_fare = round((FARE_FORMULA["baseFareCoefficient"] + dist * FARE_FORMULA["baseFarePerMile"]) * mult)
 
         num_taxes = FARE_FORMULA["minTaxes"] + int(rng() * FARE_FORMULA["additionalTaxesRange"])
-        pool = _shuffled(TAX_POOL, rng)[:num_taxes]
+        pool = _shuffled(TAX_POOL if touches_us(orig, dest) else TAX_POOL_NON_US, rng)[:num_taxes]
         tax_total = 0.0
         for _t in pool:
             tax_total += round((FARE_FORMULA["taxAmountMin"] + rng() * FARE_FORMULA["taxAmountRange"]) * 100) / 100
@@ -969,7 +1005,7 @@ def price_itinerary(mode: str, corp_code: str | None = None) -> None:
     base_fare = 0
     for s in p["segments"]:
         mult = CLASS_FARE_MULT.get(s["cls"], 1.4)
-        dist = FARE_FORMULA["distanceMin"] + int(rng() * FARE_FORMULA["distanceRange"])
+        dist = fare_distance(s["orig"], s["dest"], FARE_FORMULA["distanceMin"] + int(rng() * FARE_FORMULA["distanceRange"]), FARE_FORMULA["distanceExponent"])
         per_seat = (FARE_FORMULA["baseFareCoefficient"] + dist * FARE_FORMULA["baseFarePerMile"]) * mult
         child_seats = min(child_count, s["seats"])
         adult_seats = s["seats"] - child_seats
@@ -978,7 +1014,8 @@ def price_itinerary(mode: str, corp_code: str | None = None) -> None:
         base_fare = round(base_fare * (1 - corporate["discount"]))
 
     num_taxes = FARE_FORMULA["minTaxes"] + int(rng() * FARE_FORMULA["additionalTaxesRange"])
-    pool = _shuffled(TAX_POOL, rng)[:num_taxes]
+    us_trip = any(touches_us(sg["orig"], sg["dest"]) for sg in p["segments"])
+    pool = _shuffled(TAX_POOL if us_trip else TAX_POOL_NON_US, rng)[:num_taxes]
     taxes = []
     tax_total = 0.0
     for t in pool:
@@ -2215,15 +2252,23 @@ def end_transaction(mode: str) -> None:
     if not p["locator"]:
         p["locator"] = gen_locator()
 
+    # Airline-initiated events (carrier cancellation, schedule change, waitlist clearing) can
+    # only reach a booking that already sits in storage: a real airline never changes a flight
+    # in the same instant an agent creates the booking. So they're rolled only when this save
+    # follows a retrieval (*{LOCATOR} / queue) of an already-saved PNR - the flag is consumed
+    # here, so a brand-new booking's ER/TKTT/ET flow is never ambushed by one.
+    airline_events_due = p.pop("retrievedFromHistory", False)
+
     if cancelling:
         log_activity(STATE, f"PNR CANCELLED ({mode}) - ALL SEGMENTS REMOVED - RLOC {p['locator']}")
         STATE.history[p["locator"]] = copy.deepcopy(p)
         print_line("PNR CANCELLED - ALL ITINERARY SEGMENTS REMOVED", "hd")
         print_line(f"  RLOC: {p['locator']}")
     else:
-        _apply_flight_cancellation(p)
-        _apply_schedule_changes(p)
-        _apply_waitlist_clearing(p)
+        if airline_events_due:
+            _apply_flight_cancellation(p)
+            _apply_schedule_changes(p)
+            _apply_waitlist_clearing(p)
         log_activity(STATE, f"PNR SAVED ({mode}) - RLOC {p['locator']}")
         STATE.history[p["locator"]] = copy.deepcopy(p)
 
@@ -2252,6 +2297,7 @@ def retrieve_by_locator(loc: str) -> None:
         print_err("RECORD LOCATOR NOT FOUND")
         return
     STATE.pnr = copy.deepcopy(rec)
+    STATE.pnr["retrievedFromHistory"] = True
     print_line(f"PNR {loc} RETRIEVED")
     log_activity(STATE, f"PNR RETRIEVED - RLOC {loc}")
     refresh_and_print_pnr()
@@ -2416,6 +2462,7 @@ def queue_next(num_str: str) -> None:
         return
 
     STATE.pnr = copy.deepcopy(rec)
+    STATE.pnr["retrievedFromHistory"] = True
     print_line(f"PNR {loc} RETRIEVED FROM QUEUE {num} - {len(q)} REMAINING")
     log_activity(STATE, f"RETRIEVED FROM QUEUE {num}")
     refresh_and_print_pnr()
@@ -2776,9 +2823,9 @@ def sign_out() -> None:
 # ---------- boot ----------
 
 def boot() -> None:
-    print_line("G*D*S*  T*R*A*I*N*E*R*  -----------------------------------------------", "hd")
-    print_line("                        GLOBAL DISTRIBUTION SYSTEM - TERMINAL EMULATION")
-    print_line("                        -----------------------------------------------")
+    print_line("GDS TRAINER", "hd")
+    print_line("GLOBAL DISTRIBUTION SYSTEM - TERMINAL EMULATION", "dim")
+    print_line("-----------------------------------------------", "dim")
     print_blank()
     print_line("NOT SIGNED IN", "dim")
     print_line("TYPE SI TO SIGN IN   ·   HELP FOR COMMAND REFERENCE", "dim")

@@ -38,6 +38,14 @@ Edit files here; don't hand-edit the generated `.js` copies in `../web/generated
   Every handler is called as `handler(rawInput, ...captureGroups)` — the
   full matched command string first, then whatever the pattern captured
   (`None`/`undefined` for unmatched optional groups).
+- **`geo.json`** — route geography for flight generation: per-airport
+  `[lat, lon, stdUtcHours, dstFamily]` (DST families U/E/A/Z), connection hubs
+  and detour limits, equipment-by-distance tiers, and block-time constants.
+  `airlines.json` entries also carry `country`, `longHaul`, `alliance`, and
+  optional `mustTouch`/`domesticOnly`, used to pick carriers that plausibly
+  serve a route. Both editions implement the algorithms in parallel
+  (`geo.py` / `web/script.js`); `tests/test_edition_parity.py` enforces that
+  they print identical output.
 - **`airports.json`** — IATA code → `[name, city, country]`, converted once
   from the OpenFlights public dataset.
 

@@ -4,96 +4,192 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GDS Trainer</title>
-<meta name="description" content="A GDS simulator for learning real airline booking mnemonics — runs in your browser, synthetic data, no real GDS connection.">
+<meta name="description" content="Practice real airline booking entries — availability, sell, PNR build, pricing and ticketing — in a GDS simulator that runs in your browser. Synthetic data, no real GDS connection.">
+<meta name="theme-color" content="#0a0f1a">
 <style>
-  :root{ --fg:#33ff66; --fg-dim:#1c9e42; --fg-rgb:51,255,102; }
+  :root{
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: 'IBM Plex Mono', 'Courier New', Consolas, monospace;
+    --fg:#33ff66; --fg-rgb:51,255,102; --fg-ink:#04210f;
+    --bg-app:#0a0f1a; --bg-panel:#111a2c; --bg-panel-alt:#0d1424; --bg-raised:#1a2540; --bg-glass:#0c1220;
+    --border:#26324a; --border-soft:rgba(255,255,255,.07);
+    --ink:#e7ecf6; --ink-dim:#8896b0; --ink-faint:#57647d;
+  }
   *{ box-sizing:border-box; }
-  html,body{
-    margin:0; min-height:100%;
-    background:#0a0d0a;
-    background-image: radial-gradient(ellipse 60% 45% at 50% 0%, rgba(var(--fg-rgb),.08), rgba(var(--fg-rgb),0) 70%);
-    color:var(--fg);
-    font-family:'Courier New','IBM Plex Mono',Consolas,monospace;
+  html,body{ margin:0; min-height:100%; }
+  body{
+    background:var(--bg-app); color:var(--ink); font-family:var(--font-ui);
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+    display:flex; flex-direction:column; min-height:100vh;
   }
-  #wrap{ max-width:760px; margin:0 auto; padding:40px 18px 60px; }
+  a{ color:inherit; text-decoration:none; }
+  a:focus-visible{ outline:2px solid var(--fg); outline-offset:2px; border-radius:6px; }
 
-  .wordmark{ letter-spacing:.15em; font-size:12px; color:var(--fg-dim); text-align:center; }
-  h1.title{
-    text-align:center; margin:6px 0 2px; font-size:34px; letter-spacing:.04em;
-    text-shadow:0 0 2px rgba(var(--fg-rgb),.9), 0 0 8px rgba(var(--fg-rgb),.45);
+  /* ---------- shell ---------- */
+  #shell{
+    width:min(1120px, calc(100% - 32px)); margin:28px auto 14px; flex:0 0 auto;
+    background:var(--bg-panel); border:1px solid var(--border); border-radius:12px;
+    box-shadow:0 24px 60px rgba(0,0,0,.5); overflow:hidden; display:flex; flex-direction:column;
   }
-  p.sub{ text-align:center; color:var(--fg-dim); font-size:13px; margin:0 0 34px; line-height:1.6; }
+  #topbar{ display:flex; align-items:center; gap:22px; padding:10px 16px; border-bottom:1px solid var(--border); background:var(--bg-panel); flex-wrap:wrap; }
+  .brand{ display:flex; align-items:center; gap:8px; }
+  .brand svg{ color:var(--fg); }
+  .brand-name{ font-weight:700; font-size:13px; letter-spacing:1.5px; }
+  #topnav{ display:flex; gap:18px; font-size:12.5px; color:var(--ink-dim); }
+  #topnav a:hover{ color:var(--ink); }
+  .status{ margin-left:auto; display:flex; align-items:center; gap:8px; font-size:11.5px; letter-spacing:.8px; color:var(--ink-dim); }
+  .status i{ width:7px; height:7px; border-radius:50%; background:var(--fg); box-shadow:0 0 8px rgba(var(--fg-rgb),.7); }
 
-  .screen{
-    background:#000804; border:1px solid rgba(var(--fg-rgb),.35); border-radius:8px;
-    box-shadow: 0 0 0 1px #000, 0 0 30px rgba(0,0,0,.6) inset, 0 0 24px rgba(var(--fg-rgb),.08);
-    padding:26px 22px; position:relative; overflow:hidden;
-  }
-  .screen::before{
-    content:''; position:absolute; inset:0; pointer-events:none; opacity:.5;
-    background:repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px, rgba(0,0,0,.35) 2px, rgba(0,0,0,0) 3px);
-  }
+  #tabstrip{ display:flex; border-bottom:1px solid var(--border); background:var(--bg-panel-alt); padding:0 10px; }
+  .worktab{ padding:9px 14px; font-size:12px; color:var(--ink-faint); border-bottom:2px solid transparent; margin-bottom:-1px; font-weight:600; }
+  .worktab.on{ color:var(--ink); border-bottom-color:var(--fg); }
+  .worktab.on small{ font-family:var(--font-mono); color:var(--fg); margin-left:6px; font-size:10.5px; }
 
-  .cards{ display:flex; flex-direction:column; gap:14px; }
-  a.card{
-    display:block; text-decoration:none; color:var(--fg);
-    background:rgba(var(--fg-rgb),.04); border:1px solid rgba(var(--fg-rgb),.3);
-    border-radius:6px; padding:16px 18px; transition:background .15s,border-color .15s;
-  }
-  a.card:hover{ background:rgba(var(--fg-rgb),.12); border-color:rgba(var(--fg-rgb),.7); }
-  a.card .cardhead{ display:flex; align-items:center; justify-content:space-between; }
-  a.card .cardtitle{ font-size:15.5px; font-weight:bold; letter-spacing:.03em; text-shadow:0 0 2px rgba(var(--fg-rgb),.6); }
-  a.card .arrow{ color:var(--fg-dim); }
-  a.card .carddesc{ font-size:12.5px; color:#cfe8d9; opacity:.85; margin-top:6px; line-height:1.6; }
-  a.card .cardtag{
-    display:inline-block; font-size:9.5px; letter-spacing:.08em; text-transform:uppercase;
-    border:1px solid rgba(var(--fg-rgb),.5); border-radius:10px; padding:1px 8px; margin-top:9px; color:var(--fg-dim);
-  }
+  #body{ display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; padding:14px; }
 
-  .links{ display:flex; justify-content:center; gap:18px; margin-top:22px; font-size:12px; }
-  .links a{ color:var(--fg-dim); text-decoration:none; border-bottom:1px dashed rgba(var(--fg-rgb),.3); }
-  .links a:hover{ color:var(--fg); border-bottom-color:var(--fg); }
+  /* ---------- terminal column ---------- */
+  #crt{ background:var(--bg-glass); border:1px solid var(--border); border-radius:8px; overflow:hidden; display:flex; flex-direction:column; min-width:0; }
+  #cmdbar{ display:flex; align-items:center; gap:10px; padding:10px 14px; background:var(--bg-panel-alt); border-bottom:1px solid var(--border); }
+  #prompt{ flex:0 0 28px; height:28px; display:grid; place-items:center; border-radius:6px; background:var(--bg-raised); color:var(--fg); font-family:var(--font-mono); font-weight:700; font-size:15px; }
+  #cmdfield{
+    flex:1; min-width:0; background:var(--bg-glass); border:1px solid var(--border); border-radius:6px;
+    padding:8px 11px; font-family:var(--font-mono); font-size:14px; color:var(--ink);
+    white-space:nowrap; overflow:hidden;
+  }
+  #cmdfield .hint{ color:var(--ink-faint); margin-left:12px; font-family:var(--font-ui); font-size:12px; }
+  .caret{ display:inline-block; width:8px; height:15px; margin-left:2px; vertical-align:-2px; background:var(--fg); animation:blink 1.1s steps(1) infinite; }
+  #btnSend{
+    flex:0 0 auto; background:var(--fg); color:var(--fg-ink); border-radius:6px; padding:9px 20px;
+    font-weight:700; font-size:12.5px; letter-spacing:.6px; transition:filter .15s, transform .05s;
+  }
+  #btnSend:hover{ filter:brightness(1.1); }
+  #btnSend:active{ transform:translateY(1px); }
 
-  footer{ text-align:center; color:var(--fg-dim); font-size:10.5px; margin-top:26px; opacity:.7; letter-spacing:.03em; line-height:1.7; }
+  #intro{ padding:26px 24px 8px; }
+  #intro h1{ margin:0 0 10px; font-size:clamp(24px, 3.4vw, 34px); line-height:1.15; letter-spacing:-.01em; max-width:20ch; }
+  #intro p{ margin:0; max-width:56ch; color:var(--ink-dim); font-size:14.5px; line-height:1.65; }
+
+  #screen{ padding:14px 24px 22px; font-family:var(--font-mono); font-size:13px; line-height:1.62; color:var(--ink); overflow-x:auto; }
+  #screen .ln{ white-space:pre; opacity:0; animation:show .01s forwards; animation-delay:calc(var(--i) * 170ms + .25s); }
+  .cmd{ color:var(--ink-dim); }
+  .ok{ color:var(--fg); font-weight:700; text-shadow:0 0 8px rgba(var(--fg-rgb),.35); }
+  .dim{ color:var(--ink-faint); }
+
+  /* ---------- helper rail ---------- */
+  #rail{ background:var(--bg-panel-alt); border:1px solid var(--border); border-radius:8px; padding:14px 10px; align-self:start; }
+  #rail h2{ margin:0 8px 10px; font-size:10.5px; letter-spacing:2px; color:var(--ink-faint); font-weight:600; }
+  .rail-item{ display:flex; gap:11px; padding:10px; border-radius:7px; border:1px solid transparent; }
+  .rail-item:hover{ background:var(--bg-raised); border-color:var(--border); }
+  .rail-item svg{ flex:0 0 18px; margin-top:2px; color:var(--ink-dim); }
+  .rail-item:hover svg, .rail-item.primary svg{ color:var(--fg); }
+  .rail-item b{ display:block; font-size:13.5px; font-weight:600; }
+  .rail-item span{ display:block; font-size:12px; color:var(--ink-dim); line-height:1.5; margin-top:2px; }
+  .rail-item.primary{ background:rgba(var(--fg-rgb),.08); border-color:rgba(var(--fg-rgb),.3); }
+  .rail-sep{ height:1px; background:var(--border-soft); margin:8px 6px; }
+
+  .rail-item code{ font-family:var(--font-mono); color:var(--ink); }
+  footer{ text-align:center; color:var(--ink-faint); font-size:11.5px; padding:6px 16px 26px; line-height:1.7; }
+  footer b{ color:var(--ink-dim); }
+
+  @keyframes show{ to{ opacity:1; } }
+  @keyframes blink{ 50%{ opacity:0; } }
+  @media (prefers-reduced-motion:reduce){
+    #screen .ln{ opacity:1; animation:none; }
+    .caret{ animation:none; }
+  }
+  @media (max-width:860px){
+    #body{ grid-template-columns:1fr; }
+    #topnav{ display:none; }
+  }
+  @media (max-width:520px){
+    #cmdfield .hint{ display:none; }
+    #intro, #screen{ padding-left:16px; padding-right:16px; }
+  }
 </style>
 </head>
 <body>
-<div id="wrap">
-  <div class="wordmark">G&middot;D&middot;S&middot; T&middot;R&middot;A&middot;I&middot;N&middot;E&middot;R</div>
-  <h1 class="title">GDS TRAINER</h1>
-  <p class="sub">Learn real GDS entry mnemonics on a synthetic, offline booking engine.<br>All data is generated by a seeded PRNG — no network calls, no real airline data.</p>
+<div id="shell">
+  <header id="topbar">
+    <a class="brand" href="./" aria-label="GDS Trainer home">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.5"></circle>
+        <path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"></path>
+        <circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"></circle>
+      </svg>
+      <span class="brand-name">GDS TRAINER</span>
+    </a>
+    <nav id="topnav" aria-label="Site">
+      <a href="web/index.html">Trainer</a>
+      <a href="quiz/index.html">Quiz</a>
+      <a href="docs/GDS-TRAINER-BOOKING-GUIDE.html">Booking guide</a>
+      <a href="https://github.com/mattkup1/GDS-Trainer">GitHub</a>
+    </nav>
+    <div class="status"><i></i>OFFLINE &middot; SYNTHETIC DATA</div>
+  </header>
 
-  <div class="screen">
-    <div class="cards">
-      <a class="card" href="web/index.html">
-        <div class="cardhead"><span class="cardtitle">LAUNCH TERMINAL</span><span class="arrow">&rarr;</span></div>
-        <div class="carddesc">The full app — sign-in, availability, sell, PNR build, pricing, and ticketing, in a modern GDS-client shell.</div>
-        <span class="cardtag">Web App</span>
-      </a>
-      <a class="card" href="quiz/index.html">
-        <div class="cardhead"><span class="cardtitle">TAKE THE QUIZ</span><span class="arrow">&rarr;</span></div>
-        <div class="carddesc">10 scenarios — type the exact command entry, or parse a given command and pick what it actually does.</div>
-        <span class="cardtag">Command Quiz</span>
-      </a>
-      <a class="card" href="docs/GDS-TRAINER-BOOKING-GUIDE.html">
-        <div class="cardhead"><span class="cardtitle">HOW TO BOOK A FLIGHT</span><span class="arrow">&rarr;</span></div>
-        <div class="carddesc">A step-by-step walkthrough of booking a full itinerary, from sign-in through ticketing.</div>
-        <span class="cardtag">Guide</span>
-      </a>
-      <a class="card" href="docs/SPECIAL-KEYS-GUIDE.html">
-        <div class="cardhead"><span class="cardtitle">SPECIAL KEYS GUIDE</span><span class="arrow">&rarr;</span></div>
-        <div class="carddesc">What the four control characters (*, ¥, ‡, ¤) do, and the plain-keyboard fallback for each.</div>
-        <span class="cardtag">Guide</span>
-      </a>
-    </div>
+  <div id="tabstrip" aria-hidden="true">
+    <span class="worktab on">A<small>DFW1</small></span>
+    <span class="worktab">B</span><span class="worktab">C</span><span class="worktab">D</span><span class="worktab">E</span><span class="worktab">F</span>
   </div>
 
-  <div class="links">
-    <a href="https://github.com/mattkup1/GDS-Trainer">SOURCE ON GITHUB</a>
-    <a href="https://github.com/mattkup1/GDS-Trainer#readme">README</a>
-  </div>
+  <div id="body">
+    <main id="crt">
+      <div id="cmdbar">
+        <span id="prompt" aria-hidden="true">&gt;</span>
+        <a id="cmdfield" href="web/index.html" tabindex="-1" aria-hidden="true">SI<span class="caret"></span><span class="hint">type SI to sign in</span></a>
+        <a id="btnSend" href="web/index.html">OPEN TRAINER</a>
+      </div>
 
-  <footer>GDS TRAINER SIMULATOR &middot; ALL DATA SYNTHETIC &middot; NOT AFFILIATED WITH ANY REAL GDS VENDOR</footer>
+      <section id="intro">
+        <h1>Learn to book on a real GDS entry set.</h1>
+        <p>Sign in, check availability, sell a seat, build the PNR, price it and issue the ticket, using the same entries agents type every day. Every flight and fare is generated on your machine, so you can make mistakes freely.</p>
+      </section>
+
+      <div id="screen" role="img" aria-label="Sample session: sign in, sell a seat, add a name, price, end the transaction and issue an electronic ticket.">
+        <div class="ln" style="--i:0"><span class="cmd">&gt; SI</span></div>
+        <div class="ln" style="--i:1"><span class="ok">SIGNED IN</span> <span class="dim">- SINE 9TAA PCC DFW1</span></div>
+        <div class="ln" style="--i:2"><span class="cmd">&gt; 01Y1</span></div>
+        <div class="ln" style="--i:3"><span class="cmd">&gt; -SMITH/JOHN MR</span></div>
+        <div class="ln" style="--i:4"><span class="cmd">&gt; WP</span></div>
+        <div class="ln" style="--i:5"><span class="cmd">&gt; ER</span></div>
+        <div class="ln" style="--i:6"><span class="ok">END OF TRANSACTION COMPLETE</span>  <span class="dim">RLOC: YASQ3M</span></div>
+        <div class="ln" style="--i:7">  1  NM1   SMITH/JOHN MR</div>
+        <div class="ln" style="--i:8">  2  SEG1  DL1798 Y 15AUG JFKLAX HK1  736A  1000A  SAT</div>
+        <div class="ln" style="--i:9">  3  FQ    WP  YOW  BASE USD411.00  TAX USD40.39  TTL USD451.39</div>
+        <div class="ln" style="--i:10"><span class="cmd">&gt; TKTT</span></div>
+        <div class="ln" style="--i:11"><span class="ok">** ELECTRONIC TICKET ISSUED **</span></div>
+        <div class="ln" style="--i:12">  SMITH/JOHN MR        006-1219098970</div>
+      </div>
+    </main>
+
+    <aside id="rail" aria-label="Helper apps">
+      <h2>HELPER APPS</h2>
+      <a class="rail-item primary" href="web/index.html">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>
+        <div><b>Trainer</b><span>The full simulator: terminal, live PNR panel, seat maps and a command finder.</span></div>
+      </a>
+      <a class="rail-item" href="quiz/index.html">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1 1-1.1 1.8M12 17h.01"/></svg>
+        <div><b>Command quiz</b><span>10 scenarios. Type the exact entry, or say what an entry does.</span></div>
+      </a>
+      <div class="rail-sep"></div>
+      <a class="rail-item" href="docs/GDS-TRAINER-BOOKING-GUIDE.html">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8 13h8M8 17h6"/></svg>
+        <div><b>How to book a flight</b><span>A walkthrough from sign-in to ticket.</span></div>
+      </a>
+      <a class="rail-item" href="docs/SPECIAL-KEYS-GUIDE.html">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 15h8"/></svg>
+        <div><b>Special keys guide</b><span>What <code>*</code> <code>¥</code> <code>‡</code> <code>¤</code> do, and how to type them.</span></div>
+      </a>
+      <div class="rail-sep"></div>
+      <a class="rail-item" href="https://github.com/mattkup1/GDS-Trainer">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>
+        <div><b>Source on GitHub</b><span>Open source, MIT licensed.</span></div>
+      </a>
+    </aside>
+  </div>
 </div>
+
+<footer>Educational simulation. Not connected to any airline or GDS network, and not affiliated with any real GDS vendor.<br>Type <b>HELP</b> inside the trainer for the command reference.</footer>
 </body>
 </html>

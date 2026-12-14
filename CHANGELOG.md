@@ -7,12 +7,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [2.0.0] — 2026-12-14
 
-### Removed
+### Changed
 
-- **The Python CLI edition (`gds-trainer-cli/`).** The browser app is now the only
-  edition. The final CLI source remains available at the `cli-final` git tag
-  (the state as of v1.3.1). Tests are now a single end-to-end suite that drives
-  the app in headless Chrome.
+- Simplified the project around the browser app. Tests are now a single
+  end-to-end suite that drives the app in headless Chrome, and the docs,
+  CI and landing page were updated to match.
+- Refreshed the GitHub Pages landing page to match the app's look.
 
 ## [1.2.0] — 2026-10-09
 

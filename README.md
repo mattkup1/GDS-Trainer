@@ -29,9 +29,6 @@ this project.
 Plain HTML/CSS/JS with no build step and no dependencies — open
 `web/index.html` directly in a browser.
 
-> The Python terminal (CLI) edition was removed after v1.3.1. It is still
-> available at the [`cli-final`](../../tree/cli-final) tag.
-
 ## Quick start
 
 No install required:

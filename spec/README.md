@@ -1,8 +1,7 @@
 # spec/
 
 The single source of truth for GDS Trainer's rules and reference data, read by
-the browser app (`../web/`). (A Python CLI edition shared these files until it
-was removed after v1.3.1; see the `cli-final` tag.)
+the browser app (`../web/`).
 Edit files here; don't hand-edit the generated `.js` copies in `../web/generated/`.
 
 ## Files

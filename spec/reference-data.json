@@ -42,8 +42,8 @@
     },
     "388": {
       "decks": [
-        {"label": "UPPER DECK", "rowStart": 1, "rows": 15, "cols": ["AB", "DEFG", "HK"]},
-        {"label": "MAIN DECK", "rowStart": 16, "rows": 55, "cols": ["ABC", "DEFG", "HJK"]}
+        {"label": "UPPER DECK", "rowStart": 1, "rows": 30, "cols": ["AB", "DEFG", "HK"]},
+        {"label": "MAIN DECK", "rowStart": 31, "rows": 45, "cols": ["ABC", "DEFG", "HJK"]}
       ]
     }
   },

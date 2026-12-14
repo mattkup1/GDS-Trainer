@@ -1486,6 +1486,24 @@
     }
 
     seatMapLegend.textContent = 'CLICK AN OPEN SEAT TO ASSIGN IT, CLICK YOUR SEAT TO CANCEL IT   -   GREEN = OPEN   DIM = OCCUPIED   FILLED = YOUR ASSIGNMENT';
+    fitSeatMapGrid();
+  }
+
+  // Scales the seat grid down (never up) so its widest row fits the dock's current
+  // width, instead of clipping behind a horizontal scrollbar when the dock is narrow.
+  // `zoom` shrinks layout size too (unlike transform), so the card stays tight around
+  // the seats. Natural width is always measured at zoom 1. A hidden panel measures 0,
+  // so the ResizeObserver below re-fits the moment the SEAT MAP tab is shown.
+  const SEAT_FIT_MIN = 0.5;
+  function fitSeatMapGrid(){
+    const avail = seatMapPanel.clientWidth - 28;
+    if(avail <= 0) return;
+    seatMapGrid.style.zoom = '1';
+    let widest = 0;
+    for(const child of seatMapGrid.children) widest = Math.max(widest, child.scrollWidth);
+    const natural = widest + 18; // grid padding (8*2) + border (1*2)
+    const scale = Math.max(SEAT_FIT_MIN, Math.min(1, avail / natural));
+    seatMapGrid.style.zoom = scale < 1 ? String(scale) : '';
   }
 
   // ---------- form of payment ----------
@@ -3338,6 +3356,7 @@
   btnDownloadPnr.addEventListener('click', downloadPnrTxt);
   const dockPnrBody = document.getElementById('dockPnrBody');
   const seatMapPanel = document.getElementById('seatMapPanel');
+  if(typeof ResizeObserver !== 'undefined') new ResizeObserver(fitSeatMapGrid).observe(seatMapPanel);
   const seatMapTitle = document.getElementById('seatMapTitle');
   const seatMapGrid = document.getElementById('seatMapGrid');
   const seatMapLegend = document.getElementById('seatMapLegend');

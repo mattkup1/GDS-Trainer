@@ -5,6 +5,18 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Command quiz rebuilt.** It now matches the app's look and has a setup
+  screen: choose 5 to 50 questions (in steps of 5) and a level (mixed,
+  Foundations, Working agent or Expert). Questions are drawn at random from a
+  bank of 136, and many typed questions use random routes, dates and names, so
+  no two quizzes match. Mixed quizzes ramp from easy to hard. Every question
+  has an explanation, and the results screen breaks the score down by level
+  and reviews what was missed. The bank covers how the system works (saving
+  versus ticketing, void versus refund, married segments, divide, schedule
+  changes, exchanges, the change key) as well as entry syntax.
+
 ## [2.0.0] — 2026-12-14
 
 ### Changed

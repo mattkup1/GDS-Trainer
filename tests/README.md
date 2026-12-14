@@ -46,6 +46,9 @@ pytest
   resizable panels) that assert DOM structure.
 - **`test_wfr_exchange.py`** — ticket exchange (`WFR`), which needs a ticket
   number read out of an earlier step's output, so it can't be a plain scenario.
+- **`test_quiz.py`** — the command quiz (`quiz/`): the question bank is checked for
+  internal consistency (every typed question's own answer passes its own check),
+  and the setup rules, level ramp, grading and results are driven in a real page.
 - **`conftest.py`** — one shared Chrome session, a per-test reset, and a frozen
   "today" (2026-08-14).
 

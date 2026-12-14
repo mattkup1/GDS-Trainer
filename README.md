@@ -52,8 +52,9 @@ reference.
   ASCII fallbacks. Also [printable](docs/SPECIAL-KEYS-GUIDE.pdf).
 - [`docs/TRAINING-SCENARIOS.pdf`](docs/TRAINING-SCENARIOS.pdf) — practice
   scenarios to work through once you know the basics.
-- [`quiz/index.html`](quiz/index.html) — a standalone command-recall quiz in
-  the same terminal styling. Open it directly in a browser.
+- [`quiz/index.html`](quiz/index.html) — a randomized quiz (5 to 50 questions,
+  three levels) on entries and how the system behaves. Open it directly in a
+  browser.
 
 ## Repository layout
 
@@ -62,7 +63,7 @@ web/                the browser edition (index.html, style.css, script.js)
 spec/                rules data the app reads (grammar, reference data,
                       airport/geography data, PNR-completeness rules)
 docs/                user-facing guides and printable references
-quiz/                standalone command-recall quiz
+quiz/                randomized command and concepts quiz
 tests/               end-to-end test suite (headless Chrome)
 ```
 

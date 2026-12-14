@@ -23,35 +23,24 @@ calls, no external dependencies, and no real airline schedule data anywhere in
 this project.
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="A ticketed booking in the browser edition: sign-in, sell, name, price, and an issued e-ticket, with the PNR panel in sync" width="100%">
+  <img src="docs/screenshot.png" alt="A ticketed booking in the app: sign-in, sell, name, price, and an issued e-ticket, with the PNR panel in sync" width="100%">
 </p>
 
-Two editions share one rules core, so what you learn in either is identical:
+Plain HTML/CSS/JS with no build step and no dependencies — open
+`web/index.html` directly in a browser.
 
-- **Browser edition** (`web/`) — plain HTML/CSS/JS, no build step. Open
-  `web/index.html` directly in a browser.
-- **CLI edition** (`gds-trainer-cli/`) — a Python REPL with the same command
-  set, for practicing in a terminal.
+> The Python terminal (CLI) edition was removed after v1.3.1. It is still
+> available at the [`cli-final`](../../tree/cli-final) tag.
 
 ## Quick start
 
-**Browser edition** — no install required:
+No install required:
 
 ```bash
 open web/index.html   # macOS; on Linux/Windows just open the file in a browser
 ```
 
-**CLI edition:**
-
-```bash
-cd gds-trainer-cli
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e .
-gds-trainer
-```
-
-In either edition, type `SI` to sign in, then `HELP` for the full command
+Type `SI` to sign in, then `HELP` for the full command
 reference.
 
 ## Learning resources
@@ -73,34 +62,31 @@ reference.
 
 ```
 web/                the browser edition (index.html, style.css, script.js)
-gds-trainer-cli/     the Python CLI edition
-spec/                shared rules core both editions read from (grammar,
-                      reference data, airport data, PNR-completeness rules)
+spec/                rules data the app reads (grammar, reference data,
+                      airport/geography data, PNR-completeness rules)
 docs/                user-facing guides and printable references
 quiz/                standalone command-recall quiz
-tests/               cross-edition test suite (runs against both editions)
+tests/               end-to-end test suite (headless Chrome)
 ```
 
-Both editions are driven by the same command grammar and reference data in
-`spec/`, so behavior can't drift between them — see `spec/README.md`.
+The command grammar and reference data live in `spec/` — see
+`spec/README.md`.
 
 ## Testing
 
 ```bash
-cd gds-trainer-cli && pip install -e ".[dev]"   # once, pulls in pytest
-source gds-trainer-cli/.venv/bin/activate
-pytest                                          # everything, from repo root
+pip install pytest   # once
+pytest               # from repo root (needs Google Chrome)
 ```
 
-See [`tests/README.md`](tests/README.md) for how the suite is split between
-fast CLI-only unit tests and the shared cross-edition scenario suite (which
-drives the browser edition over a real headless Chrome). CI runs the full
+See [`tests/README.md`](tests/README.md) for how the end-to-end suite drives
+the app in a real headless Chrome. CI runs the full
 suite on every push and pull request against `main`.
 
 ## Contributing
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how the two editions and the
-shared `spec/` core fit together, and what a PR needs before it's mergeable.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how the app and the
+`spec/` data fit together, and what a PR needs before it's mergeable.
 [`CHANGELOG.md`](CHANGELOG.md) tracks notable changes release over release.
 
 ## License

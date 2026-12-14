@@ -1,15 +1,9 @@
-"""Shared cross-edition test scenarios - the same command sequences and structural
-expectations run against both the CLI (test_cli_scenarios.py) and the browser
-(test_web_scenarios.py), so a behavior change in one edition that isn't mirrored
-in the other shows up as a failure, instead of silently drifting (see
-spec/README.md - this is the same "one definition, two consumers" idea applied
-to tests instead of business rules).
+"""End-to-end test scenarios - command sequences and structural expectations run
+against the browser app by test_web_scenarios.py.
 
 Assertions are deliberately structural (message substrings, not exact values):
-fares, seat occupancy, ticket serials, and record locators are independently
-random per edition by design (see CLAUDE.md's Shared rules core section) -
-matching exact values across editions was never a goal, only that the same
-*rules* produce the same *kind* of outcome in both.
+fares, seat occupancy, ticket serials, and record locators shouldn't be
+pinned, only the *kind* of outcome each rule produces.
 """
 
 from __future__ import annotations
@@ -960,11 +954,9 @@ SCENARIOS: list[Scenario] = [
             *_priced_single_pax_setup(),
             TICKETING_AT_WILL,
             FOP_CASH,
-            # Document *content* (passenger names, ticket status) is only guaranteed
-            # visible in this step's terminal output for the CLI edition - the browser
-            # edition opens it in a separate tab. Only assert what's true in both
-            # editions' terminal output here; see test_web_scenarios.py for a DOM-level
-            # check of the browser's actual generated document content.
+            # The document opens in a separate tab, so only the terminal output is
+            # asserted here; see test_web_scenarios.py for a DOM-level check of the
+            # generated document's content.
             Step(
                 "EMI",
                 expect_contains=["END OF TRANSACTION COMPLETE", "INVOICE"],

@@ -2,7 +2,7 @@
 
 GDS Trainer uses four non-alphanumeric characters as control keys, the same way a real GDS terminal does — each one changes how the rest of an entry is read, rather than being part of the data itself. This guide covers exactly what each one does here, with every character's own ASCII-friendly fallback (most US keyboards don't have a dedicated key for `¥`/`‡`/`¤`, so every one of them can be typed as a plain keyboard character instead).
 
-Works the same in both editions — type `HELP` at any time for a condensed version of this same reference.
+Type `HELP` at any time for a condensed version of this same reference.
 
 ---
 
@@ -31,13 +31,11 @@ Every one of `¥`/`‡`/`¤` has an ASCII fallback specifically so you never *ha
 | `Ctrl` + `]` | `¤` |
 | `Ctrl` + `\` | `‡` |
 
-**CLI edition and general OS-level input.** These work in *any* text field on your system, not just this app — the terminal just passes along whatever your OS sends it:
+**OS-level input.** These work in *any* text field on your system, not just this app:
 
 - **Windows** — hold `Alt` and type the code on the numeric keypad: `0165` for `¥`, `0164` for `¤`, `0135` for `‡`.
 - **Mac** — `Option+Y` types `¥` directly; for `¤` and `‡`, press `Control+Command+Space` to open Character Viewer and search by name ("currency sign," "double dagger").
-- **Any platform** — copy the character straight out of this guide, or out of `HELP`'s own output in either edition, and paste it in.
-
-The CLI edition doesn't get the same `Ctrl+[`/`Ctrl+]`/`Ctrl+\` shortcuts as the browser — a raw terminal can't distinguish `Ctrl+[` from pressing `Escape` itself (both send the identical byte), so binding it there would be unreliable rather than just inconvenient.
+- **Any platform** — copy the character straight out of this guide, or out of `HELP`'s own output, and paste it in.
 
 ---
 

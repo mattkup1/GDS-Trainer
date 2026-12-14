@@ -1,7 +1,8 @@
 # spec/
 
-The single source of truth for the business rules shared by both GDS Trainer
-editions — the browser app (`../web/`) and the CLI (`../gds-trainer-cli/`).
+The single source of truth for GDS Trainer's rules and reference data, read by
+the browser app (`../web/`). (A Python CLI edition shared these files until it
+was removed after v1.3.1; see the `cli-final` tag.)
 Edit files here; don't hand-edit the generated `.js` copies in `../web/generated/`.
 
 ## Files
@@ -9,8 +10,8 @@ Edit files here; don't hand-edit the generated `.js` copies in `../web/generated
 - **`reference-data.json`** — SSR codes, card types, equipment, classes,
   class-fare multipliers, tax pool, phone location codes, months/weekdays,
   and the fare-pricing formula's tunable constants (`fareFormula`). The
-  pricing *algorithm* (multiply/round/accumulate against each edition's own
-  seeded RNG) still lives in each codebase — only its numbers live here.
+  pricing *algorithm* (multiply/round/accumulate against the seeded RNG)
+  lives in `web/script.js` — only its numbers live here.
 - **`airlines.json`** — IATA code → `{name, numericCode}`, one object per
   carrier this sim generates flights for. Kept separate from
   `reference-data.json` (it used to be three parallel structures in there —
@@ -23,18 +24,15 @@ Edit files here; don't hand-edit the generated `.js` copies in `../web/generated
   present as base64 data URIs into `web/generated/airline-logos.js` (also
   gitignored); any carrier without a file there just gets the generated
   colored-badge placeholder instead (`airlineBadgeSVG` in `web/script.js`).
-  Browser-only — the CLI edition has no GUI to show a logo in.
 - **`pnr-completeness.json`** — the ordered `{field, check, message}` rules
-  `endTransaction`/`end_transaction` and `issueTickets`/`issue_tickets` walk
+  `endTransaction` and `issueTickets` walk
   to decide whether a PNR is complete. `check` is one of `non_empty` (array
   has at least one element), `present` (value is not null/None), `empty`
   (array has zero elements).
 - **`command-grammar.json`** — the ordered list of `{name, pattern, handler}`
-  entries both dispatchers loop over. `pattern` is a regex source string
-  valid in both JS `RegExp` and Python `re` (checked: no named groups, no
-  lookbehind, nothing engine-specific) — first match wins, same as the
-  original hand-written `if/elif` chain. `handler` is an UPPER_SNAKE token;
-  each edition maps tokens to its own local function via a lookup table.
+  entries the dispatcher loops over. `pattern` is a JS `RegExp` source string
+  — first match wins. `handler` is an UPPER_SNAKE token that `web/script.js`
+  maps to its own local function via a lookup table.
   Every handler is called as `handler(rawInput, ...captureGroups)` — the
   full matched command string first, then whatever the pattern captured
   (`None`/`undefined` for unmatched optional groups).
@@ -43,18 +41,12 @@ Edit files here; don't hand-edit the generated `.js` copies in `../web/generated
   and detour limits, equipment-by-distance tiers, and block-time constants.
   `airlines.json` entries also carry `country`, `longHaul`, `alliance`, and
   optional `mustTouch`/`domesticOnly`, used to pick carriers that plausibly
-  serve a route. Both editions implement the algorithms in parallel
-  (`geo.py` / `web/script.js`); `tests/test_edition_parity.py` enforces that
-  they print identical output.
+  serve a route. `web/script.js` implements the algorithms.
 - **`airports.json`** — IATA code → `[name, city, country]`, converted once
   from the OpenFlights public dataset.
 
-## How each edition consumes this
+## How the browser consumes this
 
-- **Python** (`gds-trainer-cli/gds_trainer/`) loads these JSON files
-  directly at runtime (`json.load`) via a relative path up to `spec/` —
-  no build step needed, no bundling. This only works run from a repo
-  checkout (editable install), which matches how the CLI is installed today.
 - **Browser** (`web/script.js`) can't `fetch()` local JSON reliably — Chrome
   blocks it under CORS when `web/index.html` is opened via `file://`, and this
   project deliberately has no bundler or build step (see root `CLAUDE.md`).

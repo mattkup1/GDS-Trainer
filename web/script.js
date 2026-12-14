@@ -38,8 +38,8 @@
   }
 
   // ---------- reference data ----------
-  // Sourced from REFERENCE_DATA (spec/reference-data.json via reference-data.js) so the web
-  // and CLI editions share one spec - see spec/README.md. Local names kept as-is to avoid
+  // Sourced from REFERENCE_DATA (spec/reference-data.json via reference-data.js) so the data
+  // lives in one place - see spec/README.md. Local names kept as-is to avoid
   // touching everywhere they're used below.
   const MONTHS = REFERENCE_DATA.months;
   const WEEKDAYS = REFERENCE_DATA.weekdays;
@@ -66,7 +66,7 @@
   const CODESHARE = REFERENCE_DATA.codeshare;
   const TAX_POOL_NON_US = REFERENCE_DATA.taxPoolNonUS;
 
-  // ---------- route geography (parallel implementation of gds_trainer/geo.py) ----------
+  // ---------- route geography (data in spec/geo.json) ----------
   // Shared data in spec/geo.json (via generated/geo.js) + spec/airlines.json. Every function
   // here only *re-maps* a value genFlight already drew from its RNG onto a route-appropriate
   // list, so the RNG stream - and with it seats/departure times/flight numbers for a given
@@ -3094,8 +3094,7 @@
   // ---------- command dispatch ----------
   // The signed-in/signed-out gate is structural (different handling entirely, not a
   // repeating pattern) and stays hardcoded here. Everything after it is spec-driven from
-  // COMMAND_GRAMMAR (spec/command-grammar.json) - same ordered list the CLI edition loops
-  // over, so the two editions can't silently drift out of sync on syntax or ordering.
+  // COMMAND_GRAMMAR (spec/command-grammar.json) - one ordered list, first match wins.
   const COMPILED_GRAMMAR = COMMAND_GRAMMAR.map(entry => ({ ...entry, re: new RegExp(entry.pattern) }));
 
   // A single typed line may chain several commands with ‡ (e.g. SI‡A15AUGDFWORD), run in
@@ -3167,9 +3166,7 @@
   // Real GDS terminal emulators bind a key combo to insert each special character
   // directly, rather than requiring the OS's own Unicode input method (Alt-codes,
   // Character Viewer, etc. - those still work too, this is just a faster in-app path).
-  // Browser-only: a raw terminal can't reliably distinguish Ctrl+[ from Escape (both send
-  // the same byte), so the CLI edition can't safely offer the same bindings - see
-  // SPECIAL-KEYS-GUIDE.md.
+  // See SPECIAL-KEYS-GUIDE.md.
   const SPECIAL_KEY_SHORTCUTS = { '[': '¥', ']': '¤', '\\': '‡' };
 
   inputEl.addEventListener('keydown', (e) => {

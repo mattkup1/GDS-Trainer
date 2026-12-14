@@ -155,7 +155,7 @@
   <p class="subtitle">Four control characters, and exactly what each one does</p>
 </header>
 
-<p class="intro">GDS Trainer uses four non-alphanumeric characters as control keys, the same way a real GDS terminal does &mdash; each one changes how the rest of an entry is read, rather than being part of the data itself. This guide covers exactly what each one does here, with every character's own ASCII-friendly fallback (most US keyboards don't have a dedicated key for <code>&yen;</code>/<code>&#8225;</code>/<code>&curren;</code>, so every one of them can be typed as a plain keyboard character instead). Works the same in both editions &mdash; type <code>HELP</code> at any time for a condensed version of this same reference.</p>
+<p class="intro">GDS Trainer uses four non-alphanumeric characters as control keys, the same way a real GDS terminal does &mdash; each one changes how the rest of an entry is read, rather than being part of the data itself. This guide covers exactly what each one does here, with every character's own ASCII-friendly fallback (most US keyboards don't have a dedicated key for <code>&yen;</code>/<code>&#8225;</code>/<code>&curren;</code>, so every one of them can be typed as a plain keyboard character instead). Type <code>HELP</code> at any time for a condensed version of this same reference.</p>
 
 <h2 class="section-head" style="margin-top:0; break-before:auto;">Quick reference</h2>
 <table>
@@ -180,13 +180,12 @@
     <tr><td class="mono">Ctrl + \</td><td class="mono">&#8225;</td></tr>
   </tbody>
 </table>
-<p class="note" style="margin-top:12px;"><b>CLI edition and general OS-level input.</b> These work in <i>any</i> text field on your system, not just this app &mdash; the terminal just passes along whatever your OS sends it:</p>
+<p class="note" style="margin-top:12px;"><b>OS-level input.</b> These work in <i>any</i> text field on your system, not just this app:</p>
 <ul style="margin:6px 0 0; padding-left:20px; font-size:9.7pt;">
   <li><b>Windows</b> &mdash; hold <code>Alt</code> and type the code on the numeric keypad: <code>0165</code> for <code>&yen;</code>, <code>0164</code> for <code>&curren;</code>, <code>0135</code> for <code>&#8225;</code>.</li>
   <li><b>Mac</b> &mdash; <code>Option+Y</code> types <code>&yen;</code> directly; for <code>&curren;</code> and <code>&#8225;</code>, press <code>Control+Command+Space</code> to open Character Viewer and search by name ("currency sign," "double dagger").</li>
-  <li><b>Any platform</b> &mdash; copy the character straight out of this guide, or out of <code>HELP</code>'s own output in either edition, and paste it in.</li>
+  <li><b>Any platform</b> &mdash; copy the character straight out of this guide, or out of <code>HELP</code>'s own output, and paste it in.</li>
 </ul>
-<p class="aside" style="margin-top:8px;">The CLI edition doesn't get the same <code>Ctrl+[</code>/<code>Ctrl+]</code>/<code>Ctrl+\</code> shortcuts as the browser &mdash; a raw terminal can't distinguish <code>Ctrl+[</code> from pressing <code>Escape</code> itself (both send the identical byte), so binding it there would be unreliable rather than just inconvenient.</p>
 
 <section class="step">
   <div class="step-num">*</div>

@@ -1,59 +1,38 @@
 """Ticket exchange (WFR{TICKET#}) needs a dynamically-generated ticket number as
 part of its own command string, which the shared Scenario/Step format (scenarios.py)
-has no mechanism to capture from a prior step's output - so this drives the CLI
-directly instead, the same way test_commands_unit.py exercises pure logic, but
-through real commands end-to-end rather than hand-built state. Rejection paths that
-don't need a captured value are still covered as ordinary shared scenarios (see
-scenarios.py's "exchange_ticket_*" entries), which do run against both editions.
+has no mechanism to capture from a prior step's output - so this drives the browser
+in two phases, reading the issued ticket number out of the first phase's transcript.
+Rejection paths that don't need a captured value are covered as ordinary shared
+scenarios (see scenarios.py's "exchange_ticket_*" entries).
 """
 
 from __future__ import annotations
 
 import re
 
-from gds_trainer.dispatcher import process_command as pc
-from gds_trainer.state import STATE
+BOOK_AND_TICKET = [
+    "SI", "A15AUGDFWORD", "01Y1", "-SMITH/JOHN MR", "9214555-1234-A", "6JSMITH",
+    "WP", "7TAW/", "FPCASH", "ER", "TKTT",
+]
 
 
-def _run(*commands: str) -> str:
-    for cmd in commands:
-        pc(cmd)
-    return ""
+def _last_total(transcript: str) -> float:
+    return float(re.findall(r"TTL USD([\d.]+)", transcript)[-1])
 
 
-def test_exchange_applies_old_value_and_reissues(cli_console):
-    _run(
-        "SI",
-        "A15AUGDFWORD",
-        "01Y1",
-        "-SMITH/JOHN MR",
-        "9214555-1234-A",
-        "6JSMITH",
-        "WP",
-        "7TAW/",
-        "FPCASH",
-        "ER",
-        "TKTT",
-    )
-    old_total = STATE.pnr["pricing"]["total"]
-    old_ticket = STATE.pnr["tickets"][0]["ticket_num"]
-    assert re.match(r"^\d{3}-\d{10}$", old_ticket)
+def test_exchange_applies_old_value_and_reissues(web_session):
+    first = web_session.run_commands(BOOK_AND_TICKET)
+    old_total = _last_total(first)
+    old_ticket = re.findall(r"\b(\d{3}-\d{10})\b", first)[-1]
 
-    # Selling a second segment invalidates pricing/tickets and stashes them for exchange.
-    _run("02Y1")
-    assert STATE.pnr["pricing"] is None
-    assert STATE.pnr["tickets"] == []
-    assert STATE.pnr["prior_tickets"][0]["ticket_num"] == old_ticket
-    assert STATE.pnr["prior_pricing"]["total"] == old_total
-
-    _run("WP")
-    new_total = STATE.pnr["pricing"]["total"]
+    # Selling a second segment invalidates pricing/tickets and stashes them for exchange; WP reprices.
+    second = web_session.run_commands(["02Y1", "WP"])
+    new_total = _last_total(second)
     expected_diff = round((new_total - old_total) * 100) / 100
 
-    cli_console.truncate(0)
-    cli_console.seek(0)
-    _run(f"WFR{old_ticket}")
-    out = cli_console.getvalue()
+    third = web_session.run_commands([f"WFR{old_ticket}"])
+    out = third[len(second):] if third.startswith(second) else third
+    out = out[out.rindex(f"> WFR{old_ticket}"):]
 
     assert "EXCHANGE PROCESSED" in out
     assert old_ticket in out
@@ -64,29 +43,11 @@ def test_exchange_applies_old_value_and_reissues(cli_console):
     else:
         assert "EVEN EXCHANGE" in out
 
-    # Reissued with a fresh ticket number, and the exchange is consumed (not repeatable).
-    assert STATE.pnr["tickets"][0]["ticket_num"] != old_ticket
-    assert STATE.pnr["prior_tickets"] == []
-    assert STATE.pnr["prior_pricing"] is None
+    # The exchange is consumed (not repeatable): the same old ticket is now rejected.
+    again = web_session.run_commands([f"WFR{old_ticket}"])
+    assert "NO PRIOR TICKET ON FILE" in again[again.rindex(f"> WFR{old_ticket}"):]
 
-
-def test_exchange_rejects_unknown_ticket_number(cli_console):
-    _run(
-        "SI",
-        "A15AUGDFWORD",
-        "01Y1",
-        "-SMITH/JOHN MR",
-        "9214555-1234-A",
-        "6JSMITH",
-        "WP",
-        "7TAW/",
-        "FPCASH",
-        "ER",
-        "TKTT",
-        "02Y1",
-        "WP",
-    )
-    cli_console.truncate(0)
-    cli_console.seek(0)
-    _run("WFR045-1234567890")
-    assert "INVALID TICKET NUMBER" in cli_console.getvalue()
+def test_exchange_rejects_unknown_ticket_number(web_session):
+    web_session.run_commands(BOOK_AND_TICKET + ["02Y1", "WP"])
+    out = web_session.run_commands(["WFR045-1234567890"])
+    assert "INVALID TICKET NUMBER" in out[out.rindex("> WFR045-1234567890"):]

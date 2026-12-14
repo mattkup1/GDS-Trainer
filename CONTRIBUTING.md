@@ -6,37 +6,28 @@ project — the bar for a good contribution is that it stays that way.
 ## Before you start
 
 - **Read [`spec/README.md`](spec/README.md) if you're touching command
-  grammar, reference data, airport data, or PNR-completeness rules.** Both
-  editions (`web/` and `gds-trainer-cli/`) read the same files in `spec/` —
-  edit those, not the generated copies in `web/generated/`, and regenerate
+  grammar, reference data, airport data, or PNR-completeness rules.** The
+  app (`web/`) reads those files via generated copies — edit `spec/`, not the generated copies in `web/generated/`, and regenerate
   with `python3 spec/build.py` before committing.
-- **Read [`tests/README.md`](tests/README.md)** for how the cross-edition
-  test suite works. Both editions loop over the identical command grammar
-  precisely so they can't drift apart — a change to one should almost always
-  come with the matching change to the other.
+- **Read [`tests/README.md`](tests/README.md)** for how the end-to-end
+  test suite works.
 
 ## Setup
 
-```bash
-cd gds-trainer-cli
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-```
+The app needs no install — open `web/index.html` directly. To run the tests:
 
-The browser edition needs no install — open `web/index.html` directly.
+```bash
+pip install pytest
+```
 
 ## Making a change
 
 1. If it touches shared rules/data, edit `spec/*.json` first, then run
    `python3 spec/build.py` and commit the regenerated `web/generated/*.js`
    files alongside it.
-2. Implement the behavior in both `web/script.js` and
-   `gds-trainer-cli/gds_trainer/` if it's a command or PNR behavior — see
-   `CLAUDE.md` for the dispatcher pattern each edition uses.
-3. Add or update a scenario in `tests/scenarios.py` (runs against both
-   editions) or a unit test in `gds-trainer-cli/tests/` if the change is
-   CLI-internals-only.
+2. Implement the behavior in `web/script.js` — see `CLAUDE.md` for the
+   dispatcher pattern.
+3. Add or update a scenario in `tests/scenarios.py`.
 4. From the repo root:
    ```bash
    pytest

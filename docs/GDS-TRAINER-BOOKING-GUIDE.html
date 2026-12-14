@@ -446,7 +446,7 @@ A15AUGDFWORD11A¥AA</div>
     <p class="note">To fix a mistake in a name, phone, email, or general remark entry without cancelling and re-adding it, change it in place with the change key (<code>&curren;</code>, or <code>~</code> as an ASCII fallback) &mdash; addressed by that field's own prefix plus a line number scoped to that field (e.g. "phone line 2"), not a PNR-wide element number:</p>
     <div class="cmdblock">92&curren;214555-9999-A</div>
     <p class="note">This changes <b>phone line 2</b> &mdash; the 2nd phone entry, regardless of what element number <code>*R</code> happens to show it as. The same pattern works for names (<code>-1&curren;SMITH/JANE MRS</code>), email (<code>9E1&curren;NEW@EXAMPLE.COM</code>), and general remarks (<code>51&curren;NEW TEXT</code>); received-from has no line number since there's only ever one (<code>6&curren;NEW TEXT</code>). Other field types (segments, seats, SSR, etc.) still need cancel (<code>X{N}</code>) then re-add, since they have effects elsewhere in the PNR that a simple in-place edit can't safely redo.</p>
-    <p class="aside"><b>Typing <code>&yen;</code>/<code>&#8225;</code>/<code>&curren;</code> directly:</b> in the browser edition, press <code>Ctrl+[</code>, <code>Ctrl+]</code>, or <code>Ctrl+\</code> with the cursor in the command line to insert the real character &mdash; no need to remember an OS-level input method. See <a href="SPECIAL-KEYS-GUIDE.html">the Special Keys Guide</a> for the full reference, including CLI/OS-level typing methods.</p>
+    <p class="aside"><b>Typing <code>&yen;</code>/<code>&#8225;</code>/<code>&curren;</code> directly:</b> press <code>Ctrl+[</code>, <code>Ctrl+]</code>, or <code>Ctrl+\</code> with the cursor in the command line to insert the real character &mdash; no need to remember an OS-level input method. See <a href="SPECIAL-KEYS-GUIDE.html">the Special Keys Guide</a> for the full reference, including CLI/OS-level typing methods.</p>
   </div>
 </section>
 
@@ -842,7 +842,7 @@ TKTT</div>
     </table>
     <div class="stage-term-head">Terminology</div>
     <dl class="terms">
-      <div class="entry"><dt>Itinerary/invoice document</dt><dd>a customer-facing formatted document (browser: printable page/PDF in a new tab; CLI: formatted terminal block), distinct from the PNR display an agent sees - EM/EMI/EMT are end-transaction entries like ER/ET, requiring the same completeness, and clear the work area on success</dd></div>
+      <div class="entry"><dt>Itinerary/invoice document</dt><dd>a customer-facing formatted document (a printable page/PDF that opens in a new tab), distinct from the PNR display an agent sees - EM/EMI/EMT are end-transaction entries like ER/ET, requiring the same completeness, and clear the work area on success</dd></div>
     </dl>
   </div>
 </div>

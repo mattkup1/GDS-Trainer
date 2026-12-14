@@ -339,7 +339,7 @@ To fix a mistake in a name, phone, email, or general remark entry without cancel
 ```
 This changes **phone line 2** — the 2nd phone entry, regardless of what element number `*R` happens to show it as. The same pattern works for names (`-1¤SMITH/JANE MRS`), email (`9E1¤NEW@EXAMPLE.COM`), and general remarks (`51¤NEW TEXT`); received-from has no line number since there's only ever one (`6¤NEW TEXT`). Other field types (segments, seats, SSR, etc.) still need cancel (`X{N}`) then re-add, since they have effects elsewhere in the PNR that a simple in-place edit can't safely redo.
 
-> **Typing `¥`/`‡`/`¤` directly:** in the browser edition, press `Ctrl+[`, `Ctrl+]`, or `Ctrl+\` with the cursor in the command line to insert the real character — no need to remember an OS-level input method. See [`docs/SPECIAL-KEYS-GUIDE.md`](SPECIAL-KEYS-GUIDE.md) for the full reference, including CLI/OS-level typing methods.
+> **Typing `¥`/`‡`/`¤` directly:** press `Ctrl+[`, `Ctrl+]`, or `Ctrl+\` with the cursor in the command line to insert the real character — no need to remember an OS-level input method. See [`docs/SPECIAL-KEYS-GUIDE.md`](SPECIAL-KEYS-GUIDE.md) for the full reference, including CLI/OS-level typing methods.
 
 ---
 
@@ -659,7 +659,7 @@ Every command and every piece of jargon from this guide, grouped by where it fit
 | `EMT` | End transaction, generate an e-ticket notification document |
 
 **Terminology**
-- **Itinerary/invoice document** — a customer-facing formatted document (browser: printable page/PDF in a new tab; CLI: formatted terminal block), distinct from the PNR display an agent sees — `EM`/`EMI`/`EMT` are end-transaction entries like `ER`/`ET`, requiring the same completeness, and clear the work area on success
+- **Itinerary/invoice document** — a customer-facing formatted document (a printable page/PDF that opens in a new tab), distinct from the PNR display an agent sees — `EM`/`EMI`/`EMT` are end-transaction entries like `ER`/`ET`, requiring the same completeness, and clear the work area on success
 
 ### 14. Retrieve &amp; review
 

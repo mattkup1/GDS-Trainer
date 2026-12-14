@@ -163,7 +163,7 @@ def test_emi_document_contains_full_invoice_content(web_session):
     """GUI-only regression guard for the EMI itinerary/invoice document -
     see notes/GUI Expansion Scope-Out.md-style rationale in CLAUDE.md's
     EM/EMI/EMT bullet. The shared scenario in scenarios.py only asserts
-    terminal-visible confirmation text (true for both editions); this test
+    terminal-visible confirmation text; this test
     verifies the actual document content the browser writes into the new
     tab, which has no CLI equivalent to cross-check against.
     """

@@ -155,34 +155,34 @@
   <p class="subtitle">Four control characters, and exactly what each one does</p>
 </header>
 
-<p class="intro">GDS Trainer uses four non-alphanumeric characters as control keys, the same way a real GDS terminal does &mdash; each one changes how the rest of an entry is read, rather than being part of the data itself. This guide covers exactly what each one does here, with every character's own ASCII-friendly fallback (most US keyboards don't have a dedicated key for <code>&yen;</code>/<code>&#8225;</code>/<code>&curren;</code>, so every one of them can be typed as a plain keyboard character instead). Type <code>HELP</code> at any time for a condensed version of this same reference.</p>
+<p class="intro">GDS Trainer uses a few non-alphanumeric characters as control keys, the same way a real GDS terminal does &mdash; each one changes how the rest of an entry is read, rather than being part of the data itself. This guide covers exactly what each one does here, with every character's own ASCII-friendly fallback (most US keyboards have no dedicated key for <code>&#8225;</code>/<code>&yen;</code>/<code>&curren;</code>). Type <code>HELP</code> at any time for a condensed version of this same reference.</p>
 
 <h2 class="section-head" style="margin-top:0; break-before:auto;">Quick reference</h2>
 <table>
   <thead><tr><th>Key</th><th>Name</th><th>Fallback</th><th>Does</th></tr></thead>
   <tbody>
     <tr><td class="mono">*</td><td>Display key</td><td class="mono">&mdash;</td><td>Retrieves or displays PNR data</td></tr>
-    <tr><td class="mono">&yen;</td><td>Item delimiter</td><td class="mono">/</td><td>Separates an optional filter/qualifier from the rest of an availability entry</td></tr>
-    <tr><td class="mono">&#8225;</td><td>Chain key</td><td class="mono">(none)</td><td>Runs several commands from one typed line</td></tr>
+    <tr><td class="mono">&#8225;</td><td>Cross of Lorraine</td><td class="mono">/ (airline filter), + (1R shift)</td><td>Separates a qualifier from an entry (airline filter, <code>1R</code> shift, <code>W&#8225;PQ1&#8225;F&hellip;</code> ticketing, <code>PE&#8225;&hellip;&#8225;</code> email, <code>FQ&hellip;&#8225;B{class}</code>) and also chains commands on one line</td></tr>
+    <tr><td class="mono">&yen;</td><td>Same key as &#8225;</td><td class="mono">&mdash;</td><td>Accepted anywhere <code>&#8225;</code> is; many fonts show the Cross of Lorraine as <code>&yen;</code></td></tr>
     <tr><td class="mono">&curren;</td><td>Change key</td><td class="mono">~</td><td>Edits one line of a field in place</td></tr>
   </tbody>
 </table>
-<p class="note" style="margin-top:10px; color:#4b5a54; font-size:9.3pt;"><code>&yen;</code>, <code>&#8225;</code>, and <code>&curren;</code> only ever mean something at a specific position in an entry &mdash; none of them are ever valid as ordinary data (a name, a remark, a phone number), so there's no ambiguity with free text.</p>
+<p class="note" style="margin-top:10px; color:#4b5a54; font-size:9.3pt;">In real Sabre the Cross of Lorraine is one key with one job: it separates the parts of an entry. If the whole line is one valid qualified entry (<code>115AUGDFWORD&#8225;AA</code>, <code>W&#8225;PQ1&#8225;FCASH</code>) it runs as one command; otherwise each piece runs as its own command in order (<code>SI&#8225;115AUGDFWORD</code>). None of these keys is valid as ordinary data, so there is no ambiguity with free text.</p>
 
 <h2 class="section-head" style="margin-top:28px; break-before:auto;">Typing the real characters</h2>
-<p class="note">Every one of <code>&yen;</code>/<code>&#8225;</code>/<code>&curren;</code> has an ASCII fallback specifically so you never <i>have</i> to type the real character &mdash; but if you want to, same as a real GDS terminal's own keymap would let you, here's how.</p>
+<p class="note">Where a key has an ASCII fallback you never <i>have</i> to type the real character &mdash; but if you want to, same as a real GDS terminal's own keymap would let you, here's how.</p>
 <p class="note"><b>Browser edition &mdash; in-app shortcuts.</b> Press the combo with the cursor in the command line; it inserts the real character right there, same as typing any other key:</p>
 <table>
   <thead><tr><th>Press</th><th>Inserts</th></tr></thead>
   <tbody>
+    <tr><td class="mono">Ctrl + \</td><td class="mono">&#8225;</td></tr>
     <tr><td class="mono">Ctrl + [</td><td class="mono">&yen;</td></tr>
     <tr><td class="mono">Ctrl + ]</td><td class="mono">&curren;</td></tr>
-    <tr><td class="mono">Ctrl + \</td><td class="mono">&#8225;</td></tr>
   </tbody>
 </table>
 <p class="note" style="margin-top:12px;"><b>OS-level input.</b> These work in <i>any</i> text field on your system, not just this app:</p>
 <ul style="margin:6px 0 0; padding-left:20px; font-size:9.7pt;">
-  <li><b>Windows</b> &mdash; hold <code>Alt</code> and type the code on the numeric keypad: <code>0165</code> for <code>&yen;</code>, <code>0164</code> for <code>&curren;</code>, <code>0135</code> for <code>&#8225;</code>.</li>
+  <li><b>Windows</b> &mdash; hold <code>Alt</code> and type the code on the numeric keypad: <code>0135</code> for <code>&#8225;</code>, <code>0165</code> for <code>&yen;</code>, <code>0164</code> for <code>&curren;</code>.</li>
   <li><b>Mac</b> &mdash; <code>Option+Y</code> types <code>&yen;</code> directly; for <code>&curren;</code> and <code>&#8225;</code>, press <code>Control+Command+Space</code> to open Character Viewer and search by name ("currency sign," "double dagger").</li>
   <li><b>Any platform</b> &mdash; copy the character straight out of this guide, or out of <code>HELP</code>'s own output, and paste it in.</li>
 </ul>
@@ -192,7 +192,7 @@
   <div>
     <h2>Display key</h2>
     <p class="note">Retrieves or displays something &mdash; never mutates the PNR by itself.</p>
-    <div class="cmdblock">*R          Redisplay the current PNR
+    <div class="cmdblock">*R / *A     Redisplay the current PNR
 *H          Display the PNR's chronological activity history
 *ABC123     Retrieve a saved PNR by its record locator</div>
     <p class="note">Partial displays show just one category of PNR element instead of the whole thing &mdash; same absolute element numbers a full <code>*R</code> would show, so <code>X{N}</code> cancellation still works against them directly:</p>
@@ -202,34 +202,28 @@
 *T    Ticketing only (arrangement + issued tickets)
 *PE   Email only
 *FF   Frequent flyer numbers only
-*PQ   Price quote only
-*B    Baggage allowance only (once the itinerary's been priced)</div>
-  </div>
-</section>
-
-<section class="step">
-  <div class="step-num">&yen;</div>
-  <div>
-    <h2>Item delimiter</h2>
-    <p class="note">Separates an optional filter/qualifier from the entry it modifies. Used in exactly two places, both on availability searches.</p>
-    <p class="note"><b>Airline filter</b> &mdash; only show flights on one carrier, appended after any availability entry (and after an optional departure-time filter, if both are used):</p>
-    <div class="cmdblock">A15AUGDFWORD&yen;AA       Only American Airlines flights
-A15AUGDFWORD11A&yen;AA    Departing at/after 11AM, American Airlines only</div>
-    <p class="note"><b><code>1R</code> date shift sign</b> &mdash; <code>&yen;</code> can stand in for the <code>+</code> sign (never <code>-</code>) when shifting the return-availability date forward:</p>
-    <div class="cmdblock">1R&yen;7     Same as 1R+7 - the return search, 7 days after the outbound date</div>
-    <p class="note"><code>/</code> is the ASCII fallback for <code>&yen;</code> in both positions &mdash; <code>A15AUGDFWORD/AA</code> works exactly the same as <code>A15AUGDFWORD&yen;AA</code>.</p>
-    <p class="aside"><b><code>&#8225;</code> is deliberately not usable here.</b> Command chaining (next section) splits a typed line on <code>&#8225;</code> before anything else is parsed, so <code>A15AUGDFWORD&#8225;AA</code> is read as two separate commands &mdash; <code>A15AUGDFWORD</code> (an unfiltered search) and <code>AA</code> (not a valid command on its own) &mdash; silently losing the filter instead of applying it. Always use <code>&yen;</code> or <code>/</code> for a filter, never <code>&#8225;</code>.</p>
+*PQS  Price quote only
+*B    Seats on file (WP*BAG shows the baggage allowance)</div>
   </div>
 </section>
 
 <section class="step">
   <div class="step-num">&#8225;</div>
   <div>
-    <h2>Chain key</h2>
-    <p class="note">Runs several commands from one typed line, each dispatching in order exactly as if it had been typed and entered on its own &mdash; including its own signed-in check:</p>
-    <div class="cmdblock">SI&#8225;A15AUGDFWORD              Sign in, then search availability, in one line
-A15AUGDFWORD&#8225;01Y1&#8225;-SMITH/JOHN MR   Search, sell, and add a name in one line</div>
-    <p class="note">There's deliberately <b>no ASCII fallback character</b> for <code>&#8225;</code> (unlike <code>&yen;</code>'s <code>/</code>) &mdash; a chaining delimiter needs to be a character that will never show up inside ordinary free text. An ASCII character like <code>;</code> risks silently mis-splitting a remark, an OSI note, or a received-from value that happens to contain it mid-sentence; <code>&#8225;</code> avoids that because it isn't on a standard keyboard, so no one types it into a sentence by accident.</p>
+    <h2>Cross of Lorraine (qualifier and chain key)</h2>
+    <p class="note"><b>Qualifiers.</b> Separates an optional qualifier from the entry it modifies:</p>
+    <div class="cmdblock">115AUGDFWORD&#8225;AA          Availability, American Airlines only
+115AUGDFWORD11A&#8225;AA       Departing at/after 11AM, American only
+1R&#8225;7                     Return availability, 7 days after the outbound date
+FQDFWORD&#8225;BY              Fare rules for booking class Y
+W&#8225;PQ1&#8225;FCASH              Ticket price quote 1, paying cash
+W&#8225;PQ1&#8225;F*VI4111111111111111/0927    ...paying by Visa
+PE&#8225;JSMITH@EXAMPLE.COM&#8225;   Add a contact email</div>
+    <p class="note"><code>/</code> is the ASCII fallback for the airline filter (<code>115AUGDFWORD/AA</code>) and <code>+</code> for the <code>1R</code> shift (<code>1R+7</code>). <code>&yen;</code> is accepted anywhere <code>&#8225;</code> is.</p>
+    <p class="note"><b>Chaining.</b> A line that isn't a single qualified entry is split on <code>&#8225;</code> and each piece runs in order, as if typed and entered on its own, including its own signed-in check:</p>
+    <div class="cmdblock">SI&#8225;115AUGDFWORD                     Sign in, then search availability
+115AUGDFWORD&#8225;01Y1&#8225;-SMITH/JOHN MR    Search, sell, and add a name</div>
+    <p class="aside">There is deliberately no ASCII fallback for chaining: a delimiter has to be a character that never shows up in free text, and <code>;</code> could silently mis-split a remark or OSI note.</p>
   </div>
 </section>
 
@@ -240,7 +234,7 @@ A15AUGDFWORD&#8225;01Y1&#8225;-SMITH/JOHN MR   Search, sell, and add a name in o
     <p class="note">Edits one line of a field in place, instead of cancelling (<code>X{N}</code>) and re-adding it. Addressed by that field's <b>own prefix character</b> plus a line number <b>scoped to that specific field type</b> &mdash; e.g. <code>92&curren;...</code> means "phone line 2," the 2nd phone on file, not a PNR-wide element number (<code>X{N}</code>'s numbering is a different, global scheme that spans every kind of element on the PNR; the change key's numbering only counts within one field type).</p>
     <div class="cmdblock">-1&curren;SMITH/JANE MRS        Change name line 1
 92&curren;214555-9999-A         Change phone line 2
-9E1&curren;NEW@EXAMPLE.COM      Change email line 1
+PE1&curren;NEW@EXAMPLE.COM      Change email line 1
 51&curren;UPDATED REMARK TEXT   Change general remark line 1
 6&curren;NEW RECEIVED FROM      Change received-from (no line number - only one exists)</div>
     <p class="note"><code>~</code> is the ASCII fallback for <code>&curren;</code> &mdash; <code>92~214555-9999-A</code> works exactly the same as <code>92&curren;214555-9999-A</code>.</p>

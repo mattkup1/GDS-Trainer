@@ -44,7 +44,7 @@ def test_seat_map_panel_renders_aircraft_accurate_grid(web_session):
         (Path(__file__).resolve().parents[1] / "spec" / "reference-data.json").read_text()
     )["seatLayouts"]
 
-    web_session.run_commands(["SI", "A15AUGDFWORD", "01Y1", "41"])
+    web_session.run_commands(["SI", "115AUGDFWORD", "01Y1", "4G1*"])
 
     panel_state = web_session.evaluate(
         "({"
@@ -67,16 +67,16 @@ def test_pnr_dock_panel_reflects_pnr_state(web_session):
     """GUI-only regression guard for the persistent PNR dock panel added
     alongside the seat-map GUI - see notes/GUI Expansion Scope-Out.md item
     #2. Confirms the dock mirrors live PNR state (not just the terminal),
-    and that the explicit renderPnrPanel() call added to ignorePnr() (IG) -
+    and that the explicit renderPnrPanel() call added to ignorePnr() (I) -
     a reset path that doesn't go through refreshAndPrintPNR - actually fires,
     rather than leaving stale content in the panel.
     """
-    web_session.run_commands(["SI", "A15AUGDFWORD", "01Y1"])
+    web_session.run_commands(["SI", "115AUGDFWORD", "01Y1"])
 
     body_text = web_session.evaluate("document.getElementById('dockPnrBody').textContent")
     assert "SEG1" in body_text
 
-    web_session.run_commands(["IG"])
+    web_session.run_commands(["I"])
     empty_state = web_session.evaluate(
         "({body: document.getElementById('dockPnrBody').textContent,"
         " rloc: document.getElementById('dockRloc').textContent})"
@@ -109,7 +109,7 @@ def test_lookup_panel_decode_click_runs_real_command(web_session):
 
     web_session.evaluate("document.querySelector('.lookup-row').click()")
     output = web_session.evaluate("document.getElementById('output').textContent")
-    assert "DCORD" in output
+    assert "W/*ORD" in output
     assert "O'HARE" in output.upper()
 
 
@@ -137,13 +137,13 @@ def test_format_finder_click_inserts_without_submitting(web_session):
         " output: document.getElementById('output').textContent})"
     )
 
-    assert after["cmdline"] == "41"
+    assert after["cmdline"] == "4G1*"
     assert after["output"] == before_output  # nothing was submitted
 
 
 _FULL_BOOKING_COMMANDS = [
-    "SI", "A15AUGDFWORD", "01Y1", "-SMITH/JOHN MR", "WP",
-    "9214555-1234-A", "6JSMITH", "7TAW/", "FPCASH",
+    "SI", "115AUGDFWORD", "01Y1", "-SMITH/JOHN MR", "WPRQ",
+    "9214555-1234-A", "6JSMITH", "7TAW/",
 ]
 
 

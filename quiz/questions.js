@@ -60,8 +60,8 @@
 
     () => { const r = route(), p = dateParts();
       return T(1, `A customer wants to see flights from <b>${r[1]} (${r[0]})</b> to <b>${r[3]} (${r[2]})</b> on <b>${p.monName} ${p.d}</b>. Pull the availability display.`,
-        new RegExp(`^[A1]0?${p.d}${p.mon}${r[0]}${r[2]}$`), `A${pad2(p.d)}${p.mon}${r[0]}${r[2]}`,
-        "A{DD}{MON}{ORIG}{DEST} pulls availability for a city pair on a date. 1{DD}{MON}{ORIG}{DEST} is an identical alternate entry, and both are accepted here."); },
+        new RegExp(`^10?${p.d}${p.mon}${r[0]}${r[2]}$`), `1${pad2(p.d)}${p.mon}${r[0]}${r[2]}`,
+        "1{DD}{MON}{ORIG}{DEST} pulls availability for a city pair on a date. Availability always starts with the digit 1 - an entry that starts with A is rejected with INVALID ACTION CODE."); },
 
     () => { const l = int(1, 6), c = pick(['Y','M','B']), s = int(1, 4);
       return T(1, `An availability display is on screen. Sell <b>${s} seat${s > 1 ? 's' : ''}</b> in <b>${c} class</b> on <b>line ${l}</b>.`,
@@ -73,9 +73,9 @@
         exact('-' + fullName(n)), '-' + fullName(n),
         "-{SURNAME}/{GIVEN} {TITLE}: surname first, a slash, the given name, then the title."); },
 
-    () => T(1, "The PNR has a segment and a name on file. Price the itinerary.",
-      exact('WP'), 'WP',
-      "WP prices the itinerary and stores a fare quote on the PNR. It needs at least one segment and one name, and a fare quote is required before the PNR can be saved."),
+    () => T(1, "The PNR has a segment and a name on file. Price the itinerary <b>and save the quote</b> so it can be ticketed later.",
+      exact('WPRQ'), 'WPRQ',
+      "WP prices the itinerary; WPRQ prices it and saves the quote as PQ1 in one entry. Ticketing works from a saved price quote."),
 
     () => T(1, "Everything is on the PNR and you're happy with it. Save it and <b>keep the PNR on screen</b>.",
       exact('ER'), 'ER',
@@ -91,22 +91,22 @@
 
     () => { const a = pick([['ORD',"Chicago O'Hare"], ['LHR','London Heathrow'], ['NRT','Tokyo Narita'], ['CDG','Paris Charles de Gaulle'], ['SYD','Sydney']]);
       return T(1, `You see the code <b>${a[0]}</b> on a display and want to know which airport it is. Decode it.`,
-        exact('DC' + a[0]), 'DC' + a[0],
-        "DC{CODE} decodes a three-letter airport or city code. To go the other way, from a name to a code, use DAN{TEXT}."); },
+        exact('W/*' + a[0]), 'W/*' + a[0],
+        "W/*{CODE} decodes a three-letter airport or city code. To go the other way, from a name to a code, use W/-CC{CITY} or W/-AP{AIRPORT}."); },
 
-    () => { const f = pick([['FPCASH','cash'], ['FPCHECK','check']]);
-      return T(1, `The customer will pay by <b>${f[1]}</b>. Add the form of payment.`,
-        exact(f[0]), f[0],
-        "FPCASH and FPCHECK add a form of payment. A form of payment is required to save a PNR, and to ticket it."); },
+    () => { const f = pick([['FCASH','cash'], ['FCHECK','check']]);
+      return T(1, `The PNR has a saved price quote (PQ1). Ticket it, paying by <b>${f[1]}</b>.`,
+        new RegExp(`^W[‡¥]PQ1[‡¥]${f[0]}$`), `W‡PQ1‡${f[0]}`,
+        "W‡PQ1‡{FOP} tickets price quote 1 and carries the form of payment in the same entry. There is no separate form-of-payment entry before ticketing."); },
 
     () => { const n = int(1, 3);
       return T(1, `You want to look at the seat map for <b>segment ${n}</b> of the itinerary.`,
-        exact('4' + n), '4' + n,
-        "4{N} displays the seat map for itinerary segment N. 4{N}-{SEAT} assigns a seat."); },
+        exact(`4G${n}*`), `4G${n}*`,
+        "4G{N}* displays the seat map for itinerary segment N. 4G{N}/{SEAT} assigns a seat."); },
 
-    () => T(1, "The PNR is saved, priced, and has a ticketing arrangement and a form of payment. <b>Issue the ticket.</b>",
-      exact('TKTT'), 'TKTT',
-      "TKTT issues the ticket numbers. It is separate from the 7TAW/7TAX ticketing arrangement, which only records a deadline."),
+    () => T(1, "The PNR is saved and its price quote is stored as PQ1. The customer pays by cash. <b>Issue the ticket.</b>",
+      /^W[‡¥]PQ1[‡¥]FCASH$/, 'W‡PQ1‡FCASH',
+      "W‡PQ1‡FCASH issues the ticket numbers. It is separate from the 7TAW ticketing arrangement, which only records a deadline."),
 
     () => { const s = pick(['JSMITH','AGENT1','MKELLER','RPATEL']);
       return T(1, `Record who asked for this booking: the received-from name is <b>${s}</b>.`,
@@ -114,8 +114,8 @@
         "6{TEXT} sets the received-from field, which is required before a PNR can be saved."); },
 
     () => T(1, "You've been editing a PNR and want to throw away everything unsaved. Which entry?",
-      exact('IG'), 'IG',
-      "IG (ignore) discards unsaved work in the work area. A previously saved copy of the PNR is not touched.")
+      exact('I'), 'I',
+      "I (ignore) discards unsaved work in the work area. A previously saved copy of the PNR is not touched. IR ignores and redisplays the saved copy.")
   );
 
   add(
@@ -127,9 +127,9 @@
       "Both end the transaction and save. They differ only in what happens afterwards: ER redisplays the PNR, ET clears the work area. Both behaviors matter for training."),
 
     () => M(1, "You added a segment and a name, then regretted it. Nothing has been saved. Which entry throws it all away?",
-      "IG",
+      "I",
       ["XI", "SO", "ET"],
-      "IG discards unsaved work. XI cancels the itinerary, which is itself an edit you'd still have to save. ET would save it, and SO signs you out."),
+      "I discards unsaved work. XI cancels the itinerary, which is itself an edit you'd still have to save. ET would save it, and SO signs you out."),
 
     () => M(1, "A new PNR displays <code>RLOC: (NOT SAVED - END TRANSACT TO STORE)</code>. What does that mean?",
       "It has no record locator yet. The first ER or ET saves it and assigns one.",
@@ -139,24 +139,29 @@
       "A record locator is only generated when the PNR is first saved with ER or ET. Until then the PNR only exists in your work area."),
 
     () => M(1, "Which of these is <b>not</b> required to save (ER or ET) a brand-new PNR?",
-      "A contact email address",
-      ["A phone number", "A received-from entry", "A form of payment"],
-      "Saving needs a segment, a name, a fare quote, a phone, a received-from, a form of payment and a ticketing arrangement. A phone is the only contact detail required, and an email is optional."),
+      "A fare quote",
+      ["A phone number", "A received-from entry", "A ticketing arrangement"],
+      "A PNR needs the P.R.I.N.T. elements to save: Phone, Received-from, Itinerary, Name and Ticket arrangement. A fare quote and a form of payment are only needed later, when you ticket."),
+
+    () => M(1, "What does the P.R.I.N.T. memory aid stand for?",
+      "Phone, Received-from, Itinerary, Name, Ticketing arrangement",
+      ["Price, Record locator, Itinerary, Name, Ticket number", "Phone, Remarks, Itinerary, Name, Time limit", "Passenger, Route, Inventory, Name, Tax"],
+      "These are the five elements a PNR must have before it can be saved. The simulator's completeness check is exactly this list."),
 
     () => M(1, "A PNR has a segment and a name, and nothing else. You enter <code>ER</code>. Which problem is reported first?",
-      "The missing fare quote (entry WP)",
-      ["The missing phone number", "The missing ticketing arrangement", "The missing itinerary segment"],
-      "Completeness is checked in a fixed order: segment, name, fare quote, phone, received-from, form of payment, ticketing arrangement. The segment and name are present, so the fare quote is the first thing missing."),
+      "The missing phone number",
+      ["The missing fare quote", "The missing itinerary segment", "The missing form of payment"],
+      "Completeness is checked in a fixed order: segment, name, phone, received-from, ticketing arrangement. The segment and name are present, so the phone is the first thing missing."),
 
     () => M(1, "What does <code>7TAW/</code> do?",
       "It records a ticketing arrangement (at will). It does not issue a ticket.",
       ["It issues the ticket immediately.", "It holds the seat for 7 days.", "It voids the ticket issued today."],
-      "7TAW and 7TAX only set a deadline. TKTT is the entry that actually issues ticket numbers."),
+      "7TAW and 7TAX only set a deadline. W‡PQ1‡{FOP} is the entry that actually issues ticket numbers."),
 
-    () => M(1, "What do <code>A15AUGDFWORD</code> and <code>115AUGDFWORD</code> have in common?",
-      "They are two forms of the same availability entry and give the same display.",
-      ["The first is availability and the second is a schedule.", "The second one sells a seat.", "The first is for nonstops only."],
-      "A and 1 are interchangeable entries for city-pair availability. The schedule entry uses S, and sells begin with 0."),
+    () => M(1, "You type <code>A15AUGDFWORD</code> to see flights. What does the system answer?",
+      "INVALID ACTION CODE. Availability starts with the digit 1: 115AUGDFWORD.",
+      ["It shows the same availability as 115AUGDFWORD.", "It shows a seven-day schedule.", "It sells a seat on the first flight."],
+      "Real Sabre has no A availability entry; the display entry starts with 1. The schedule entry uses S, and sells begin with 0."),
 
     () => M(1, "A segment displays <code>HL1</code> instead of <code>HK1</code>. What does that tell you?",
       "The seat is waitlisted rather than confirmed.",
@@ -169,9 +174,9 @@
       "Card types are VI (Visa), CA (MasterCard), AX (American Express), DC (Diners Club), DS (Discover) and JC (JCB)."),
 
     () => M(1, "You only know the city name, Chicago, and need its airport codes. Which entry helps?",
-      "DANCHICAGO",
-      ["DCCHICAGO", "ACHICAGO", "FQCHICAGO"],
-      "DAN{TEXT} searches airports and cities by name. DC{CODE} expects a three-letter code and decodes it."),
+      "W/-CCCHICAGO",
+      ["W/*CHICAGO", "ACHICAGO", "FQCHICAGO"],
+      "W/-CC{CITY} encodes a city name into its code (W/-AP does the same for an airport name). W/*{CODE} goes the other way and decodes a three-letter code."),
 
     () => M(1, "Which of these is a correctly formatted name entry?",
       "-SMITH/JOHN MR",
@@ -191,7 +196,7 @@
     () => M(1, "In this simulator, are the flights and fares real?",
       "No. They are generated from a seeded random generator, so the same route and date always give the same flights.",
       ["Yes, they come from a live airline feed.", "They are real but cached once a day.", "They change every time you search."],
-      "Everything is synthetic and deterministic. Searching A15AUGDFWORD twice gives the identical display, and nothing leaves your machine."),
+      "Everything is synthetic and deterministic. Searching 115AUGDFWORD twice gives the identical display, and nothing leaves your machine."),
 
     () => M(1, "Which booking class carries the <b>highest</b> fare in this simulator?",
       "F",
@@ -215,7 +220,7 @@
   add(
     () => T(2, "The customer will ticket whenever they like before departure. Add a ticketing arrangement that sets <b>no deadline</b>.",
       /^7TAW\/?$/, '7TAW/',
-      "7TAW/ is the open, at-will ticketing arrangement. It only records the arrangement; TKTT issues the tickets."),
+      "7TAW/ is the open, at-will ticketing arrangement. It only records the arrangement; W‡PQ1‡{FOP} issues the tickets."),
 
     () => { const d = int(10, 28), h = pick([['1800','6:00 PM'], ['1200','noon'], ['0900','9:00 AM']]);
       return T(2, `The customer must ticket by <b>${d} AUG at ${h[1]}</b>. Add the ticketing <b>time limit</b>.`,
@@ -224,53 +229,53 @@
 
     () => { const c = pick([['ACME01','ACME Corp'], ['GLOBEX1','Globex Industries']]);
       return T(2, `The PNR is ready to price. The customer works for <b>${c[1]}</b>, whose negotiated fare code is <b>${c[0]}</b>. Price the itinerary with that code.`,
-        exact('WP/' + c[0]), 'WP/' + c[0],
-        "WP/{CODE} applies a corporate fare code while pricing. This simulator knows ACME01 (10% off) and GLOBEX1 (15% off), and rejects any other code."); },
+        exact('WPAC*' + c[0]), 'WPAC*' + c[0],
+        "WPAC*{CODE} applies an account code while pricing. This simulator knows ACME01 (10% off) and GLOBEX1 (15% off), and rejects any other code."); },
 
     () => { const m = pick([['KSML','a kosher meal'], ['VGML','a vegetarian meal'], ['DBML','a diabetic meal'], ['MOML','a Muslim meal'], ['BBML','a baby meal'], ['CHML','a child meal']]), p = int(1, 3);
       return T(2, `Passenger <b>${p}</b> needs <b>${m[1]}</b>. Add the special service request for that passenger.`,
-        exact(`3${m[0]}-${p}`), `3${m[0]}-${p}`,
-        "3{CODE}-{PAX#} adds a special service request for one passenger. Meal codes are four letters, such as VGML, KSML, DBML, MOML, BBML and CHML."); },
+        exact(`3${m[0]}-${p}.1`), `3${m[0]}-${p}.1`,
+        "3{CODE}-{N}.1 adds a special service request for one passenger. Meal codes are four letters, such as VGML, KSML, DBML, MOML, BBML and CHML."); },
 
     () => { const w = pick([
         ['WCHR','can walk to and from their seat but needs help getting to the gate'],
         ['WCHS','can manage the seat but must be carried a short distance, such as up or down steps'],
         ['WCHC','is immobile and has to be carried to the seat']]);
       return T(2, `Passenger 1 ${w[1]}. Add the wheelchair SSR that matches, tied to passenger 1.`,
-        exact(`3${w[0]}-1`), `3${w[0]}-1`,
+        exact(`3${w[0]}-1.1`), `3${w[0]}-1.1`,
         "WCHR, WCHS and WCHC describe three different levels of help. Picking the wrong one misstates what the airline has to arrange."); },
 
     () => { const row = int(5, 40), seat = pick(['A','C','D','F','H','K']), p = int(1, 3);
       return T(2, `The PNR has several passengers and the segment 1 seat map is on screen. Assign seat <b>${row}${seat}</b> on segment 1 to <b>passenger ${p}</b>.`,
-        exact(`41-${row}${seat}/${p}`), `41-${row}${seat}/${p}`,
-        "4{SEG}-{ROW}{LETTER}/{PAX#}. With more than one name on file the passenger number is required. With a single name it is optional because it is unambiguous."); },
+        exact(`4G1/${row}${seat}-${p}.1`), `4G1/${row}${seat}-${p}.1`,
+        "4G{SEG}/{ROW}{LETTER}-{N}.1. With more than one name on file the passenger number is required. With a single name it is optional because it is unambiguous."); },
 
     () => { const v = pick([
         { p: "Cancel element <b>5</b> of the displayed PNR.", ok: /^X5$/, c: 'X5' },
         { p: "Cancel elements <b>2 through 4</b> with a single entry.", ok: /^X(2-4|2,3,4)$/, c: 'X2-4' },
-        { p: "Cancel elements <b>2 and 6</b> (and nothing between them) with a single entry.", ok: /^X2,6$/, c: 'X2,6' }]);
+        { p: "Cancel elements <b>2 and 6</b> (and nothing between them) with a single entry.", ok: /^X2[,\/]6$/, c: 'X2/6' }]);
       return T(2, v.p, v.ok, v.c,
-        "X accepts a single number, a range (X2-4) or a comma list (X2,6). The numbers always refer to the most recently displayed PNR, so redisplay with *R if you are not sure."); },
+        "X accepts a single number, a range (X2-4) or a list separated by / (X2/6). The numbers always refer to the most recently displayed PNR, so redisplay with *R if you are not sure."); },
 
     () => { const c = pick([
         ['VI', 'Visa', '4111111111111111', '1226'],
         ['CA', 'MasterCard', '5555555555554444', '0827'],
         ['AX', 'American Express', '378282246310005', '1125'],
         ['DS', 'Discover', '6011111111111117', '0328']]);
-      return T(2, `The customer pays with a <b>${c[1]}</b>, number <b>${c[2]}</b>, expiring <b>${c[3].slice(0,2)}/${c[3].slice(2)}</b> (month/year). Add the form of payment.`,
-        exact(`FPCC${c[0]}${c[2]}/${c[3]}`), `FPCC${c[0]}${c[2]}/${c[3]}`,
-        "FPCC{TYPE}{NUMBER}/{MMYY}. The simulator stores only the last four digits of the card, never the full number."); },
+      return T(2, `The customer pays with a <b>${c[1]}</b>, number <b>${c[2]}</b>, expiring <b>${c[3].slice(0,2)}/${c[3].slice(2)}</b> (month/year). Ticket price quote 1 with that card.`,
+        new RegExp(`^W[‡¥]PQ1[‡¥]F\\*${c[0]}${c[2]}/${c[3]}$`), `W‡PQ1‡F*${c[0]}${c[2]}/${c[3]}`,
+        "F*{TYPE}{NUMBER}/{MMYY} is the credit-card form of payment inside the ticketing entry. The simulator stores only the last four digits of the card, never the full number."); },
 
     () => { const r = route(), withClass = Math.random() < 0.4, c = pick(['Y','M','J']);
       return T(2, `Without building a PNR, get indicative fares for <b>${r[0]} to ${r[2]}</b>${withClass ? ` and the fare rules for <b>${c} class</b>` : ''}.`,
-        exact(`FQ${r[0]}${r[2]}${withClass ? '/' + c : ''}`), `FQ${r[0]}${r[2]}${withClass ? '/' + c : ''}`,
-        "FQ{ORIG}{DEST} is a stand-alone fare shop that needs no itinerary or PNR. Adding /{CLASS} shows that class's rules: change fee, refundability, stay limits and baggage."); },
+        new RegExp(`^FQ${r[0]}${r[2]}${withClass ? '[‡¥]B' + c : ''}$`), `FQ${r[0]}${r[2]}${withClass ? '‡B' + c : ''}`,
+        "FQ{ORIG}{DEST} is a stand-alone fare shop that needs no itinerary or PNR. Adding ‡B{CLASS} shows that class's rules: change fee, refundability, stay limits and baggage."); },
 
     () => { const plus = Math.random() < 0.5;
       return plus
         ? T(2, "You just searched the outbound flights. Now show the <b>return</b> flights on the date <b>7 days after</b> the outbound.",
-            /^1R[+¥]7$/, '1R+7',
-            "1R reverses the city pair of the last availability display. 1R+{N} moves the date N days after the last search date. Real Sabre types the + with its ¥ key, so ¥ works too.")
+            /^1R[‡¥+]7$/, '1R‡7',
+            "1R reverses the city pair of the last availability display. 1R‡{N} moves the date N days after the last search date. ¥ is the same key in some fonts, and + works as an ASCII fallback.")
         : T(2, "You just searched the outbound flights. Now show the <b>return</b> flights on the <b>same date</b> with the city pair reversed.",
             exact('1R'), '1R',
             "1R reverses the city pair of the last availability display, so the return half of a round trip doesn't need the whole entry retyped."); },
@@ -278,7 +283,7 @@
     () => { const r = route(), p = dateParts();
       return T(2, `Which day is cheapest? Show the lowest indicative fare per day around <b>${p.monName} ${p.d}</b> for <b>${r[0]} to ${r[2]}</b>.`,
         new RegExp(`^AF0?${p.d}${p.mon}${r[0]}${r[2]}$`), `AF${pad2(p.d)}${p.mon}${r[0]}${r[2]}`,
-        "AF{DD}{MON}{ORIG}{DEST} is flexible-date availability: the lowest indicative fare per day across a window of three days either side. It is a lookup only, so you go back to A to book."); },
+        "AF{DD}{MON}{ORIG}{DEST} is flexible-date availability: the lowest indicative fare per day across a window of three days either side. It is a lookup only, so you go back to 1 to book."); },
 
     () => { const r = route(), p = dateParts();
       return T(2, `You want a seven-day <b>schedule</b> (times and equipment only, no booking classes) for <b>${r[0]} to ${r[2]}</b> starting <b>${p.monName} ${p.d}</b>.`,
@@ -298,8 +303,8 @@
       "-{N}{SURNAME}/{GIVEN1} {TITLE1}/{GIVEN2} {TITLE2} adds several passengers who share a surname. The leading number is the party size."),
 
     () => T(2, "Add the contact email <b>jsmith@example.com</b> to the PNR.",
-      exact('9EJSMITH@EXAMPLE.COM'), '9EJSMITH@EXAMPLE.COM',
-      "9E{ADDRESS} adds an email contact. It shares the 9 prefix with phones and is optional, unlike a phone number, which a saved PNR must have."),
+      /^PE[‡¥]JSMITH@EXAMPLE\.COM[‡¥]?$/, 'PE‡JSMITH@EXAMPLE.COM‡',
+      "PE‡{ADDRESS}‡ adds an email contact. It is optional, unlike a phone number, which a saved PNR must have. Type == where the address needs an underscore."),
 
     () => T(2, "Add the other service information for American Airlines: <b>VIP PASSENGER</b>.",
       /^3OSIAA\s*VIP PASSENGER$/, '3OSIAA VIP PASSENGER',
@@ -314,28 +319,28 @@
         ['*I', 'only the <b>itinerary</b> segments'],
         ['*N', 'only the <b>passenger names</b>'],
         ['*T', 'only the <b>ticketing</b> information'],
-        ['*PQ', 'only the stored <b>price quote</b>'],
-        ['*B', 'only the <b>baggage allowance</b>'],
+        ['*PQS', 'only the stored <b>price quote</b>'],
+        ['*B', 'only the <b>seat assignments</b>'],
         ['*FF', 'only the <b>frequent flyer</b> numbers'],
         ['*P', 'only the <b>contact</b> fields (phone and email)']]);
       return T(2, `Display ${f[1]} from the PNR, not the whole thing.`,
         exact(f[0]), f[0],
-        "The * partial displays each show one slice of the PNR. They keep the real element numbers, so X{N} cancellation still works from them. *B needs the itinerary to be priced first."); },
+        "The * partial displays each show one slice of the PNR. They keep the real element numbers, so X{N} cancellation still works from them."); },
 
     () => { const v = pick([
-        ['TKTV', 'You ticketed this booking <b>earlier today</b> and the customer changed their mind within the same day. <b>Void</b> the ticket, with no penalty.', "TKTV voids issued tickets. The fare quote and ticketing arrangement stay on file, so TKTT can reissue immediately."],
-        ['TKTR', "The ticket was issued and the customer wants their money back. Process a <b>refund</b> of the ticket.", "TKTR refunds issued tickets. It is blocked for non-refundable fares, deducts any cancellation fee, and clears the fare quote too."]]);
-      return T(2, v[1], exact(v[0]), v[0], v[2]); },
+        [/^WV[12]?$/, 'WV1', 'You ticketed this booking <b>earlier today</b> and the customer changed their mind within the same day. <b>Void</b> the first ticket, with no penalty.', "WV{N} voids the ticket on that line. The saved price quote and ticketing arrangement stay on file, so it can be reissued immediately."],
+        [/^WFRATR1\/REF$/, 'WFRATR1/REF', "The ticket was issued and the customer wants their money back. Process a <b>refund</b> of the first ticket.", "WFRATR{N}/REF refunds issued tickets. WFRATR{N} alone only displays the refund information. It is blocked for non-refundable fares, deducts any cancellation fee, and clears the fare quote too."]]);
+      return T(2, v[2], v[0], v[1], v[3]); },
 
     () => { const q = pick([
-        ['QE25', 'Place the current PNR on <b>queue 25</b>.', 'QE{N} places the current (saved) PNR on a queue. Queue 25 is the ticketing follow-up queue.'],
-        ['QN1', 'Retrieve the next PNR from <b>queue 1</b> (schedule changes).', 'QN{N} pulls the next PNR from a queue. Queue 1 collects PNRs whose flights had a schedule change.'],
-        ['QC', "Show this PCC's <b>queue counts</b>.", 'QC lists how many PNRs sit on each queue.']]);
+        ['QP/25', 'Place the current PNR on <b>queue 25</b>.', 'QP/{N} places the current (saved) PNR on a queue. Queue 25 is the ticketing follow-up queue.'],
+        ['Q/1', 'Retrieve the next PNR from <b>queue 1</b> (schedule changes).', 'Q/{N} pulls the next PNR from a queue. Queue 1 collects PNRs whose flights had a schedule change.'],
+        ['QC/', "Show this PCC's <b>queue counts</b>.", 'QC/ lists how many PNRs sit on each queue.']]);
       return T(2, q[1], exact(q[0]), q[0], q[2]); },
 
     () => { const v = pick([
-        ['SP2', 'Divide <b>passenger 2</b> out of the PNR into a new, separate PNR.', 'SP{N} splits a passenger out into a new, separately-located PNR. Use SP{N},{M} for more than one.'],
-        ['SP2,3', 'Divide <b>passengers 2 and 3</b> out into one new PNR.', 'SP{N},{M} divides several passengers into a single new PNR.']]);
+        ['D2', 'Divide <b>passenger 2</b> out of the PNR into a new, separate PNR.', 'D{N} splits a passenger out into a new, separately-located PNR. Use D{N}/{M} for more than one.'],
+        ['D2/3', 'Divide <b>passengers 2 and 3</b> out into one new PNR.', 'D{N}/{M} divides several passengers into a single new PNR.']]);
       return T(2, v[1], exact(v[0]), v[0], v[2]); },
 
     () => { const d = pick([
@@ -351,14 +356,14 @@
         "0{SEATS}{CLASS1}{LINE1}{CLASS2}{LINE2} is the connection sell. It only works if the first flight's destination is the second flight's origin and the layover meets minimum connect time."); },
 
     () => { const r = route(), p = dateParts(), al = pick(['AA','DL','UA']);
-      return T(2, `Search <b>${r[0]} to ${r[2]}</b> on <b>${p.monName} ${p.d}</b>, showing only <b>${al}</b> flights. (Use the ¥ key, or / on a plain keyboard.)`,
-        new RegExp(`^[A1]0?${p.d}${p.mon}${r[0]}${r[2]}[¥/]${al}$`), `A${pad2(p.d)}${p.mon}${r[0]}${r[2]}¥${al}`,
-        "Availability filters are appended to the entry: a departure time first, then ¥{AIRLINE}. ¥ is the real item-delimiter key, and / is an ASCII fallback."); },
+      return T(2, `Search <b>${r[0]} to ${r[2]}</b> on <b>${p.monName} ${p.d}</b>, showing only <b>${al}</b> flights. (Use the ‡ key, or / on a plain keyboard.)`,
+        new RegExp(`^10?${p.d}${p.mon}${r[0]}${r[2]}[‡¥/]${al}$`), `1${pad2(p.d)}${p.mon}${r[0]}${r[2]}‡${al}`,
+        "Availability qualifiers are appended to the entry: a departure time first, then ‡{AIRLINE}. ‡ is the Cross of Lorraine key (some fonts show it as ¥), and / is an ASCII fallback."); },
 
     () => { const r = route(), p = dateParts(), t = pick(['9A','11A','2P','4P']);
       return T(2, `Search <b>${r[0]} to ${r[2]}</b> on <b>${p.monName} ${p.d}</b>, showing only flights that depart <b>at or after ${t.slice(0, -1)}:00 ${t.slice(-1) === 'A' ? 'AM' : 'PM'}</b>.`,
-        new RegExp(`^[A1]0?${p.d}${p.mon}${r[0]}${r[2]}${t}$`), `A${pad2(p.d)}${p.mon}${r[0]}${r[2]}${t}`,
-        "A trailing {TIME}{A|P}, such as 11A or 2P, filters availability to flights departing at or after that time."); },
+        new RegExp(`^10?${p.d}${p.mon}${r[0]}${r[2]}${t}$`), `1${pad2(p.d)}${p.mon}${r[0]}${r[2]}${t}`,
+        "A trailing {TIME}{A|P}, such as 11A or 2P (or a 24-hour time such as 1100), filters availability to flights departing at or after that time."); },
 
     () => { const n = pick([['214','555','0182'], ['312','555','0147'], ['617','555','0120']]);
       return T(2, `Add the contact phone <b>${n.join('-')}</b> with location code <b>A</b>.`,
@@ -373,44 +378,44 @@
 
   add(
     () => M(2, "A PNR is priced, then you sell another segment. What happens to the fare quote?",
-      "It is cleared as stale. You must price again with WP before ticketing.",
+      "It is cleared as stale. You must price and save it again with WPRQ before ticketing.",
       ["It is recalculated automatically.", "It stays valid, because fares don't depend on the itinerary.", "Only the taxes are cleared."],
       "Changing the itinerary makes a stored fare quote out of date, so it is invalidated. If the PNR was already ticketed, the tickets are voided as well."),
 
     () => M(2, "Which order works for the <b>first</b> ticketing of a new booking?",
-      "Build the PNR, WP, ER, then TKTT",
-      ["Build the PNR, TKTT, then ER", "WP, TKTT, then build the PNR", "ER, TKTT, then WP"],
-      "TKTT needs a saved PNR (a record locator) with a fare quote, a ticketing arrangement and a form of payment already on file."),
+      "Build the PNR, ER, WPRQ, then W‡PQ1‡FCASH",
+      ["Build the PNR, W‡PQ1‡FCASH, then ER", "WPRQ, W‡PQ1‡FCASH, then build the PNR", "ER, W‡PQ1‡FCASH, then WPRQ"],
+      "Ticketing needs a saved PNR (a record locator), a ticketing arrangement and a saved price quote. The form of payment travels inside the ticketing entry itself."),
 
-    () => M(2, "You enter <code>TKTT</code> on a PNR that has everything but has <b>not been saved</b>. What happens?",
+    () => M(2, "You enter <code>W‡PQ1‡FCASH</code> on a PNR that has a saved quote but has <b>not been end-transacted</b>. What happens?",
       "It is refused until you end the transaction (ER or ET).",
       ["It issues tickets and saves the PNR.", "It issues tickets but shows no locator.", "It queues the PNR for ticketing."],
       "UNABLE TO TICKET - END TRANSACT (ER OR ET) BEFORE TICKETING. Ticketing is deliberately separate from saving."),
 
-    () => M(2, "After <code>TKTV</code>, which is true?",
-      "The fare quote and ticketing arrangement are still on file, so TKTT can reissue right away.",
+    () => M(2, "After <code>WV1</code>, which is true?",
+      "The saved price quote and ticketing arrangement are still on file, so it can be reissued right away.",
       ["The PNR is cancelled.", "You must price again before ticketing.", "A refund is owed to the customer."],
-      "A void is a same-day reversal, not an itinerary change, so pricing stays valid. A refund (TKTR) clears the fare quote too."),
+      "A void is a same-day reversal, not an itinerary change, so pricing stays valid. A refund (WFRATR{N}/REF) clears the fare quote too."),
 
-    () => M(2, "A passenger holds a <b>Y class</b> ticket and you enter <code>TKTR</code>. What happens?",
+    () => M(2, "A passenger holds a <b>Y class</b> ticket and you enter <code>WFRATR1/REF</code>. What happens?",
       "It is blocked, because the Y fare is non-refundable.",
       ["The full fare is refunded.", "The fare is refunded minus the change fee.", "The ticket is voided instead."],
-      "Only F and J fares are refundable in this simulator. TKTR checks the fare rules before refunding anything."),
+      "Only F and J fares are refundable in this simulator. The refund entry checks the fare rules before refunding anything."),
 
-    () => M(2, "A <b>J class</b> ticket is refundable with a $50 cancellation fee. After <code>TKTR</code>, what is refunded?",
+    () => M(2, "A <b>J class</b> ticket is refundable with a $50 cancellation fee. After <code>WFRATR1/REF</code>, what is refunded?",
       "The fare total minus the $50 cancellation fee",
       ["The full fare total", "Only the taxes", "Nothing, because refunds are never given on J"],
-      "Cancellation fee is the one fare-rule field that changes behavior: TKTR deducts it, floored at zero, from the refunded total."),
+      "Cancellation fee is the one fare-rule field that changes behavior: a refund deducts it, floored at zero, from the refunded total."),
 
-    () => M(2, "How does <code>TKTV</code> differ from <code>TKTR</code>?",
-      "TKTV leaves the fare quote valid. TKTR refunds, checks refundability, and clears the fare quote.",
-      ["TKTV refunds money, TKTR does not.", "They are identical but TKTR is for groups.", "TKTV works on any PNR, TKTR needs a ticketing arrangement."],
+    () => M(2, "How does <code>WV1</code> differ from <code>WFRATR1/REF</code>?",
+      "WV leaves the fare quote valid. The refund checks refundability and clears the fare quote.",
+      ["WV refunds money, the refund entry does not.", "They are identical but the refund is for groups.", "WV works on any PNR, the refund needs a ticketing arrangement."],
       "Void is a clean reversal and the PNR can be reticketed immediately. Refund is a financial transaction against a refundable fare and the itinerary must be re-priced afterwards."),
 
     () => M(2, "A passenger is priced in <b>M class</b>. How many free checked bags does the fare include?",
       "None",
       ["One", "Two", "Three"],
-      "Free checked bags by class: F 3, J 2, C 2, Y 1, B 1, M 0. M is the deep-discount fare, with no free bag. *B shows the allowance for a priced PNR."),
+      "Free checked bags by class: F 3, J 2, C 2, Y 1, B 1, M 0. M is the deep-discount fare, with no free bag. WP*BAG shows the allowance for a priced PNR."),
 
     () => M(2, "Which class has the <b>highest change fee</b>?",
       "M ($250)",
@@ -442,12 +447,12 @@
       ["The sell is blocked with an error.", "A seat is taken from another class.", "The segment sells as HK with 0 seats."],
       "A class at 0 remaining sells as a waitlist request. Asking for more seats than a class actually has is still blocked."),
 
-    () => M(2, "The PNR has <b>two names</b> and you enter <code>41-14A</code> without a passenger number. What happens?",
+    () => M(2, "The PNR has <b>two names</b> and you enter <code>4G1/14A</code> without a passenger number. What happens?",
       "It is refused, and you are asked to specify the passenger number.",
       ["Seat 14A goes to passenger 1.", "Seat 14A goes to every passenger.", "The seat is assigned but left unattributed."],
-      "With several names on file, 4{SEG}-{SEAT}/{PAX#} needs the passenger number. An unattributed seat couldn't follow the right passenger through a later divide."),
+      "With several names on file, 4G{SEG}/{SEAT}-{N}.1 needs the passenger number. An unattributed seat couldn't follow the right passenger through a later divide."),
 
-    () => M(2, "On a <b>regional jet with a 2-2 layout</b>, you enter <code>41-14F</code>. What happens?",
+    () => M(2, "On a <b>regional jet with a 2-2 layout</b>, you enter <code>4G1/14F</code>. What happens?",
       "It is rejected, because seat letter F doesn't exist on that layout.",
       ["The seat is assigned.", "It is assigned to the nearest seat letter.", "It is rejected because 14 is not a valid row."],
       "Seat letters are checked against the aircraft's own column groups (2-2, 3-3, 3-3-3 and so on), not a fixed A-F."),
@@ -467,7 +472,7 @@
       ["Two", "None, as the infant travels free", "One, plus one extra for the infant's bassinet"],
       "A lap infant takes no seat and pays no fare, but still gets its own ticket number when ticketed."),
 
-    () => M(2, "A PNR has 2 adults and 1 lap infant. TKTT issues how many tickets?",
+    () => M(2, "A PNR has 2 adults and 1 lap infant. the ticketing entry issues how many tickets?",
       "Three: one per adult and one for the infant",
       ["Two", "One per segment", "One, covering the whole party"],
       "Ticket issuance runs once per named passenger and once per infant."),
@@ -480,19 +485,24 @@
     () => M(2, "What is the difference between an <b>SSR</b> and an <b>OSI</b>?",
       "An SSR is a coded service request using a four-letter code. An OSI is free-text information for a carrier.",
       ["An SSR is for hotels, an OSI is for flights.", "An SSR is internal only, an OSI goes to the airline.", "They are the same thing with different prefixes."],
-      "SSRs (3VGML-1) ask for a specific, standardized service. OSIs (3OSIAA VIP PASSENGER) just pass on information."),
+      "SSRs (3VGML-1.1) ask for a specific, standardized service. OSIs (3OSIAA VIP PASSENGER) just pass on information."),
 
     () => M(2, "Which of these is <b>agency-internal</b> and not sent to the carrier?",
       "A general remark, entered with 5",
       ["An OSI", "An SSR", "A frequent flyer number"],
       "5{TEXT} adds a general remark for your own agency. OSIs, SSRs and frequent flyer numbers are all transmitted to the airline."),
 
-    () => M(2, "What does <code>A15AUGDFWORD¥AA</code> do?",
+    () => M(2, "What does <code>115AUGDFWORD‡AA</code> do?",
       "Shows availability limited to American Airlines flights",
-      ["Shows availability for two airports named AA", "Sells a seat on AA", "Chains two commands together"],
-      "¥ introduces an availability filter. / works as a fallback on keyboards without ¥. Chaining is a different character, ‡."),
+      ["Shows availability for two airports named AA", "Sells a seat on AA", "Runs two separate commands"],
+      "‡ separates a qualifier from the rest of an availability entry. Because the whole line is one entry, it is not split into two chained commands. / works as a fallback on keyboards without ‡."),
 
-    () => M(2, "What does <code>A15AUGDFWORD11A</code> return?",
+    () => M(2, "What does <code>115AUGDFWORD/N</code> return?",
+      "Only non-stop flights, with the connections dropped",
+      ["Only flights numbered N", "Flights that depart at night", "The next day's flights"],
+      "/N limits availability to non-stop flights; /D limits it to direct flights. The generated connections are removed from the display."),
+
+    () => M(2, "What does <code>115AUGDFWORD11A</code> return?",
       "Flights departing at or after 11:00 AM",
       ["Flights arriving by 11:00 AM", "Only flights on the 11th", "Flights with 11 or more seats"],
       "A trailing {TIME}{A|P} filters on departure time, at or after the time given."),
@@ -509,20 +519,20 @@
 
     () => M(2, "Which of these needs an <b>itinerary segment</b> on the PNR to work?",
       "WP",
-      ["FQDFWORD", "DCORD", "S15AUGDFWORD"],
-      "WP prices what is on the PNR. FQ shops fares by city pair, and DC and S are plain lookups. None of those needs a PNR."),
+      ["FQDFWORD", "W/*ORD", "S15AUGDFWORD"],
+      "WP prices what is on the PNR. FQ shops fares by city pair, and W/* and S are plain lookups. None of those needs a PNR."),
 
     () => M(2, "How do <code>EM</code>, <code>EMI</code> and <code>EMT</code> differ?",
       "EM is an itinerary, EMI adds fare and payment (an invoice), and EMT focuses on the ticket.",
       ["EM saves, EMI issues, EMT voids.", "They produce the same document in different languages.", "EM is for groups, EMI for infants, EMT for transfers."],
       "All three end the transaction like ET (same completeness checks, work area cleared) and generate a document."),
 
-    () => M(2, "You enter <code>WP/ZZZ999</code>. What happens?",
+    () => M(2, "You enter <code>WPAC*ZZZ999</code>. What happens?",
       "It is rejected as an unknown corporate code.",
       ["It prices the itinerary and ignores the code.", "It prices with a 10% discount.", "It prices the itinerary and cancels the PNR."],
       "Corporate codes are validated against a fixed list (ACME01 and GLOBEX1 here). An unknown code is refused, and the valid ones are shown."),
 
-    () => M(2, "After <code>FPCCVI4111111111111111/1226</code>, how does the PNR display the card?",
+    () => M(2, "After ticketing with <code>W‡PQ1‡F*VI4111111111111111/1226</code>, how does the PNR display the card?",
       "Masked to its last four digits",
       ["The full card number", "Only the card type", "Only the expiry date"],
       "The full number is never stored, even in this synthetic training context."),
@@ -532,10 +542,10 @@
       ["A", "H", "M"],
       "Valid location codes are A, H, B, C, M, F and HTL."),
 
-    () => M(2, "Which of these loyalty tiers is <b>not</b> accepted on a frequent flyer entry?",
-      "BRZ",
-      ["SLV", "GLD", "DIA"],
-      "Tiers are SLV (silver), GLD (gold), PLT (platinum) and DIA (diamond), as in 3FQTVAA1234567-1/GLD."),
+    () => M(2, "Which entry adds a frequent flyer number for passenger 1?",
+      "FFAA1234567-1.1",
+      ["3FQTVAA1234567-1", "9FFAA1234567", "FFLYAA1234567-1"],
+      "FF{AIRLINE}{NUMBER} adds a frequent flyer number, with -{N}.1 naming the passenger. An optional /{AIRLINE} names the partner carrier."),
 
     () => M(2, "A PNR is priced with <code>01Y2</code> (two seats). Compared with <code>01Y1</code>, the fare is...",
       "Doubled, since each seat sold is priced",
@@ -566,17 +576,17 @@
       "6¤{TEXT} changes received-from. It takes no line number because received-from is a single field, not a list."),
 
     () => T(3, "In <b>one line</b>, sign in and then search availability <b>DFW to ORD on 15 AUG</b>. Chain them with the chain key ‡.",
-      exact('SI‡A15AUGDFWORD'), 'SI‡A15AUGDFWORD',
-      "‡ runs several commands from one line, each as if entered separately. It has no ASCII fallback, because a delimiter like ; could collide with free text in a remark."),
+      /^SI[‡¥]115AUGDFWORD$/, 'SI‡115AUGDFWORD',
+      "‡ runs several commands from one line, each as if entered separately - unless the whole line is one entry that uses ‡ as a qualifier separator, as in 115AUGDFWORD‡AA."),
 
     () => T(3, "Add a passport (type P) for <b>passenger 1</b>: country US, number <b>123456789</b>, nationality US, date of birth <b>12JAN90</b>, male, expiring <b>25DEC30</b>.",
-      exact('3DOCSP/US/123456789/US/12JAN90/M/25DEC30-1'), '3DOCSP/US/123456789/US/12JAN90/M/25DEC30-1',
-      "3DOCS{TYPE}/{COUNTRY}/{NUMBER}/{NATIONALITY}/{DOB}/{SEX}/{EXPIRY}-{PAX#}. For an infant, append .{INFANT#} to the passenger number."),
+      /^3DOCS\/P\/US\/123456789\/US\/12JAN90\/M\/25DEC30\/[A-Z]+\/[A-Z]+-1(\.1)?$/, '3DOCS/P/US/123456789/US/12JAN90/M/25DEC30/SMITH/JOHN-1.1',
+      "3DOCS/{TYPE}/{COUNTRY}/{NUMBER}/{NATIONALITY}/{DOB}/{SEX}/{EXPIRY}/{SURNAME}/{GIVEN}-{N}.1. The passenger's name is part of the entry."),
 
-    () => { const t = '006-' + String(int(1000000000, 9999999999));
-      return T(3, `You re-priced the PNR after an itinerary change. Exchange the previously issued ticket <b>${t}</b>.`,
+    () => { const t = '006' + String(int(1000000000, 9999999999));
+      return T(3, `You re-priced and saved the quote after an itinerary change. Exchange the previously issued ticket <b>${t}</b>.`,
         exact('WFR' + t), 'WFR' + t,
-        "WFR{TICKET#} applies the old ticket's value to the newly priced itinerary and shows an additional collection or a residual. A fresh WP must come first."); },
+        "WFR{TICKET#} applies the old ticket's value to the newly priced itinerary and shows an additional collection or a residual. The 13-digit number is typed without a dash, and a fresh quote must come first."); },
 
     () => T(3, "Build a group PNR with <b>ten placeholder passengers</b> whose names aren't known yet, in one entry.",
       exact('-10TBA/TBA'), '-10TBA/TBA',
@@ -595,20 +605,28 @@
       "1R{DD}{MON} shows the reversed city pair on that date. The date is resolved relative to the last search, not to today's date."),
 
     () => T(3, "Segments 2 and 3 are the two married legs of a connection. Cancel <b>both</b> in one entry.",
-      /^X(2-3|2,3)$/, 'X2,3',
-      "A married connection can only be cancelled with all of its legs named together. X2,3 and X2-3 both do it."),
+      /^X(2-3|2[,\/]3)$/, 'X2/3',
+      "A married connection can only be cancelled with all of its legs named together. X2/3 and X2-3 both do it."),
 
-    () => T(3, "Add frequent flyer number <b>1234567</b> on <b>AA</b> for <b>passenger 1</b>, with the <b>GLD</b> tier.",
-      exact('3FQTVAA1234567-1/GLD'), '3FQTVAA1234567-1/GLD',
-      "3FQTV{AL}{NUMBER}[-{PAX#}][/{TIER}]: the passenger number and the tier are independently optional."),
+    () => T(3, "Add frequent flyer number <b>1234567</b> on <b>AA</b> for <b>passenger 1</b>.",
+      exact('FFAA1234567-1.1'), 'FFAA1234567-1.1',
+      "FF{AL}{NUMBER}[-{N}.1]: the passenger reference is optional. It replaces the old 3FQTV form."),
+
+    () => T(3, "Seat the first passenger in a <b>window</b> seat on segment 1, letting the system choose which one.",
+      exact('4G1/W'), '4G1/W',
+      "4G{N}/W assigns the first open window seat and 4G{N}/A the first open aisle seat. 4GX{N}/{SEAT} deletes a seat again."),
+
+    () => T(3, "The customer's ticket was issued by mistake today. Void the <b>second</b> ticket in the ticket field.",
+      exact('WV2'), 'WV2',
+      "WV{N} voids the ticket on line N of the ticket field."),
 
     () => T(3, "No availability display is on screen. Sell <b>1 seat</b> on <b>AA flight 100</b>, class <b>Y</b>, <b>15 AUG</b>, <b>DFW to ORD</b>, with status <b>NN</b>.",
       exact('0AA100Y15AUGDFWORDNN1'), '0AA100Y15AUGDFWORDNN1',
       "The long sell is 0{AL}{FLT}{CLASS}{DDMON}{ORIG}{DEST}{STATUS}{SEATS}. It sells a flight you name directly."),
 
     () => T(3, "The email on file is wrong. Replace email line 1 in place with <b>jsmith@example.com</b>. (Use ¤, or ~ on a plain keyboard.)",
-      /^9E1[¤~]JSMITH@EXAMPLE\.COM$/, '9E1¤JSMITH@EXAMPLE.COM',
-      "9E{N}¤{ADDRESS} changes email line N in place.")
+      /^PE1[¤~]JSMITH@EXAMPLE\.COM$/, 'PE1¤JSMITH@EXAMPLE.COM',
+      "PE{N}¤{ADDRESS} changes email line N in place.")
   );
 
   add(
@@ -624,15 +642,15 @@
 
     () => M(3, "Which special character runs <b>several commands from one typed line</b>?",
       "‡",
-      ["¥", "¤", "*"],
-      "‡ chains commands. ¥ separates a filter from the rest of an entry, ¤ is the change key, and * is the display key."),
+      ["¤", "*", "/"],
+      "‡ chains commands, and also separates qualifiers inside one entry (such as 115AUGDFWORD‡AA). ¤ is the change key and * is the display key. Some fonts draw ‡ as ¥, and both are accepted."),
 
     () => M(3, "A PNR is displayed with <code>*I</code>, which shows the segments as elements 2 and 3. How do you cancel the second segment?",
       "X3. Filtered displays keep the real element numbers.",
       ["X2, since it is the second item shown", "X1, since numbering restarts at 1", "You can't cancel from a filtered display."],
       "Partial displays print each element's absolute number, so X{N} resolves against the same numbering a full *R would show."),
 
-    () => M(3, "Your last search was <code>A15NOVJFKLAX</code>. You enter <code>1R10JAN</code>. Which date does it search?",
+    () => M(3, "Your last search was <code>115NOVJFKLAX</code>. You enter <code>1R10JAN</code>. Which date does it search?",
       "10 January of the following year, resolved from the last search date",
       ["10 January of the current year, which has passed", "Today's date", "It is rejected, because the month is before November"],
       "1R dates resolve relative to the last search, not to today. 1R10JAN after a 15 NOV outbound means next January."),
@@ -648,9 +666,9 @@
       "A brand-new booking flow is never disrupted. These events are rolled on the first save after a PNR is retrieved with *{LOCATOR}."),
 
     () => M(3, "You retrieve a PNR and it shows a schedule-change alert. What do you need to do before ticketing it again?",
-      "Price it again with WP, since a schedule change clears the fare quote.",
+      "Price it again with WPRQ, since a schedule change clears the fare quote.",
       ["Nothing, the fare is still valid.", "Cancel and rebuild the itinerary.", "Enter ER twice."],
-      "A schedule change shifts the flight times, clears the pricing and tickets, and queues the PNR on queue 1. If it was ticketed, WFR is the alternative to a plain TKTT."),
+      "A schedule change shifts the flight times, clears the pricing and tickets, and queues the PNR on queue 1. If it was ticketed, WFR is the alternative to ticketing again from scratch."),
 
     () => M(3, "Which queue collects PNRs affected by a <b>schedule change</b>?",
       "Queue 1",
@@ -664,13 +682,13 @@
 
     () => M(3, "You see the <b>waitlist cleared</b> notice after <code>ER</code>, then redisplay with <code>*R</code>. Does the notice show again?",
       "No. It is shown once, since clearing needs no follow-up from the agent.",
-      ["Yes, on every redisplay", "Yes, until you enter WP", "Yes, until you enter TKTT"],
+      ["Yes, on every redisplay", "Yes, until you enter WPRQ", "Yes, until you ticket again"],
       "The schedule-change alert persists until you re-price, because it needs action. The waitlist notice shows once and then stops."),
 
     () => M(3, "Which is required before <code>WFR{ticket}</code> can run?",
       "A previously issued ticket that has since been invalidated, and a fresh fare quote",
-      ["A form of payment change", "An empty itinerary", "A void of the old ticket (TKTV)"],
-      "WFR needs a stash of the old ticket and fare, created when a ticketed PNR is invalidated, plus a current WP to compare against. A plain TKTT clears that stash."),
+      ["A form of payment change", "An empty itinerary", "A void of the old ticket (WV)"],
+      "WFR needs a stash of the old ticket and fare, created when a ticketed PNR is invalidated, plus a current quote to compare against. Ticketing from scratch clears that stash."),
 
     () => M(3, "A WFR exchange shows <code>ADCOLL</code>. What does that mean?",
       "The new itinerary costs more than the old ticket's value, so an additional collection is due.",
@@ -690,10 +708,10 @@
     () => M(3, "You enter <code>XI</code> then <code>ER</code> on a <b>saved</b> PNR. What happens?",
       "The cancellation is saved under the same locator, which is now an empty, cancelled PNR.",
       ["It does nothing, because a saved PNR can't be cancelled.", "The old itinerary is restored.", "It asks for a refund."],
-      "ER skips the usual completeness checks for a PNR with a locator and no segments, and prints PNR CANCELLED. IG would instead discard the edit and leave the old itinerary retrievable."),
+      "ER skips the usual completeness checks for a PNR with a locator and no segments, and prints PNR CANCELLED. I would instead discard the edit and leave the old itinerary retrievable."),
 
-    () => M(3, "You enter <code>SP2</code> on a PNR with three passengers. Which statement is true afterwards?",
-      "Passenger 2 gets a new, immediately saved PNR with the itinerary copied. The original still needs ER, and both need a fresh WP.",
+    () => M(3, "You enter <code>D2</code> on a PNR with three passengers. Which statement is true afterwards?",
+      "Passenger 2 gets a new, immediately saved PNR with the itinerary copied. The original still needs ER, and both need a fresh WPRQ.",
       ["The itinerary moves to the new PNR, leaving the original without one.", "Both PNRs keep their fare quotes.", "The original PNR is saved automatically."],
       "Divide copies the itinerary, contact fields and ticketing to the new PNR. Party size changed on both sides, so both pricings are invalidated and seats are rescaled to each side's headcount."),
 
@@ -702,20 +720,20 @@
       ["Only the name", "Everything, including the itinerary", "The name and the phone numbers"],
       "Names, infants (matched to the adult by name), docs and seats attributed to that passenger move. A seat with no passenger attribution has no owner, so it is dropped from both."),
 
-    () => M(3, "In <code>3DOCSP/US/123456789/US/12JAN90/M/25DEC30-1.1</code>, what does the <code>-1.1</code> at the end identify?",
-      "The first infant traveling with passenger 1",
+    () => M(3, "In <code>3DOCS/P/US/123456789/US/12JAN90/M/25DEC30/SMITH/JOHN-1.1</code>, what does the <code>-1.1</code> at the end identify?",
+      "Passenger 1 on the PNR",
       ["Passenger 1, segment 1", "The first page of the document", "Version 1.1 of the document"],
-      "-{PAX#} identifies the passenger and .{INFANT#} identifies which infant travelling with that passenger. Infants have no name entry of their own."),
+      "-{N}.1 names the passenger the document belongs to, the same way it does in SSR, frequent flyer and seat entries."),
 
-    () => M(3, "In <code>3DOCSP/US/123456789/US/12JAN90/M/25DEC30-1</code>, which date is the passport expiry?",
+    () => M(3, "In <code>3DOCS/P/US/123456789/US/12JAN90/M/25DEC30/SMITH/JOHN-1.1</code>, which date is the passport expiry?",
       "25DEC30",
       ["12JAN90", "Both are expiry dates", "Neither. The expiry is the number 123456789"],
       "The order is type, issuing country, number, nationality, date of birth, sex and then expiry."),
 
-    () => M(3, "How does <code>WPNCS</code> differ from <code>WP</code>?",
-      "It prices the lowest fare regardless of availability.",
-      ["It prices without taxes.", "It prices for no children.", "It prices without saving the quote."],
-      "WPNCS is the lowest-fare variant. Both are pricing entries and both store a fare quote on the PNR."),
+    () => M(3, "How does <code>WPRQ</code> differ from <code>WP</code>?",
+      "WPRQ also saves the quote as PQ1, which ticketing needs.",
+      ["WPRQ prices without taxes.", "WPRQ prices for no children.", "WPRQ ticketing skips the form of payment."],
+      "WP shows a price; WPRQ prices and saves it in one entry. W‡PQ1‡{FOP} then tickets that saved quote."),
 
     () => M(3, "A seat is assigned on 14A. Does the simulator check whether another PNR has taken that seat?",
       "No. Seats are checked only against the generated seat map and this PNR's own seats.",
@@ -723,9 +741,9 @@
       "There is no shared inventory across simulated PNRs. The occupied and open grid is generated deterministically from the flight, date and route."),
 
     () => M(3, "A ticketed PNR has its itinerary changed, which voids the tickets. What are the two ways to get ticketed again?",
-      "WP then TKTT to reissue fresh, or WP then WFR to exchange the old ticket",
-      ["TKTV then TKTR", "ER then ET", "XI then ER"],
-      "Changing the itinerary stashes the old ticket and fare. A plain TKTT reissues from scratch, and WFR applies the old value toward the new fare."),
+      "WPRQ then W‡PQ1‡{FOP} to reissue fresh, or WPRQ then WFR to exchange the old ticket",
+      ["WV then WFRATR", "ER then ET", "XI then ER"],
+      "Changing the itinerary stashes the old ticket and fare. Ticketing again reissues from scratch, and WFR applies the old value toward the new fare."),
 
     () => M(3, "Which entry is invalid, and why?<br><code>7TAW/</code> · <code>7TAW16AUG/1800</code> · <code>7TAX16AUG/1800</code> · <code>7TAX/</code>",
       "7TAX/, because a hard ticketing time limit always needs a date and a time",
@@ -742,10 +760,10 @@
       ["Different flights, since availability is live", "The same flights with fewer seats", "The same flights with higher fares"],
       "Flights, times and seat counts are generated by a seeded random generator, so the same route and date always give the same display."),
 
-    () => M(3, "Why does <code>*B</code> sometimes refuse to show a baggage allowance?",
+    () => M(3, "Why does <code>WP*BAG</code> sometimes refuse to show a baggage allowance?",
       "The itinerary hasn't been priced, and the allowance comes from the stored fare quote.",
       ["The passenger has no frequent flyer number.", "Baggage is only shown after ticketing.", "*B only works in business class."],
-      "Baggage allowance is read from the stored price quote's fare basis. Without a WP there is nothing to read it from.")
+      "Baggage allowance is read from the stored price quote's fare basis. Without a priced itinerary there is nothing to read it from.")
   );
 
   root.QUIZ_BANK = bank;

@@ -40,7 +40,7 @@
           <div class="menu-dropdown">
             <button type="button" class="menu-item" data-action="clear">Clear Screen</button>
             <div class="menu-sep"></div>
-            <button type="button" class="menu-item" data-insert="IG">Ignore PNR (IG)</button>
+            <button type="button" class="menu-item" data-insert="I">Ignore PNR (I)</button>
             <button type="button" class="menu-item" data-insert="XI">Cancel Itinerary (XI)</button>
           </div>
         </div>
@@ -99,7 +99,7 @@
       <div id="crt">
         <div id="cmdbar">
           <span id="prompt" aria-hidden="true">&gt;</span>
-          <input id="cmdline" type="text" placeholder="TYPE COMMAND HERE" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <input id="cmdline" type="text" placeholder="TYPE COMMAND HERE" autocomplete="off" autocapitalize="characters" spellcheck="false" />
           <button id="btnSend" type="button">SEND</button>
           <span class="cmdtools">
             <button id="btnFkeysToggle" class="chip-btn" type="button" title="Show/hide programmable function keys">PF KEYS</button>
@@ -130,14 +130,14 @@
           <div id="seatMapTitle">SEAT MAP</div>
           <div id="seatMapSegSwitcher" class="hidden"></div>
           <div id="seatMapGrid"></div>
-          <div id="seatMapLegend" class="dim">NO SEAT MAP DISPLAYED YET - USE 4{N} TO VIEW A SEGMENT</div>
+          <div id="seatMapLegend" class="dim">NO SEAT MAP DISPLAYED YET - USE 4G{N}* TO VIEW A SEGMENT</div>
         </div>
         <div id="lookupPanel" class="hidden">
-          <input id="lookupInput" type="text" placeholder="SEARCH CODE OR NAME..." autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <input id="lookupInput" type="text" placeholder="SEARCH CODE OR NAME..." autocomplete="off" autocapitalize="characters" spellcheck="false" />
           <div id="lookupResults"></div>
         </div>
         <div id="formatsPanel" class="hidden">
-          <input id="formatsInput" type="text" placeholder="SEARCH COMMANDS..." autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <input id="formatsInput" type="text" placeholder="SEARCH COMMANDS..." autocomplete="off" autocapitalize="characters" spellcheck="false" />
           <div id="formatsResults"></div>
         </div>
       </div>

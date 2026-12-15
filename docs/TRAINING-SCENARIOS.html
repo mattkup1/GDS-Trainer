@@ -214,7 +214,7 @@
       <li>Pull up the seat map and assign two seats in row 14.</li>
       <li>Price with the corporate code, then complete the rest of the PNR and issue tickets for all 3 (2 adults + 1 infant).</li>
     </ul>
-    <p class="skills"><b>New ground covered:</b> multiple passengers + lap infant, SSRs, FQTV tied to a passenger with a loyalty tier, seat maps and assignment, corporate fare codes, credit card form of payment.</p>
+    <p class="skills"><b>New ground covered:</b> multiple passengers + lap infant, SSRs, FQTV (<code>FF</code>) tied to a passenger, seat maps and assignment, corporate fare codes, credit card form of payment.</p>
   </div>
 </section>
 
@@ -257,7 +257,7 @@
       <li>Notice what the PNR display tells you about pricing/tickets on the original — fix it and re-save/re-ticket.</li>
       <li>Retrieve Emily's new PNR by its locator and get it re-priced, saved, and reticketed too. (Check what's already carried over from the original before re-entering anything.)</li>
     </ul>
-    <p class="skills"><b>New ground covered:</b> multi-passenger name entries, PNR divide (<code>SP</code>), what carries over vs. what needs redoing on each side of a split, retrieving a PNR by locator.</p>
+    <p class="skills"><b>New ground covered:</b> multi-passenger name entries, PNR divide (<code>D</code>), what carries over vs. what needs redoing on each side of a split, retrieving a PNR by locator.</p>
   </div>
 </section>
 
@@ -289,81 +289,77 @@
 <section class="solution">
   <div class="solution-head"><span class="scenario-num">1</span><h3>A simple one-way ticket</h3></div>
   <div class="cmdblock">SI
-A15AUGDFWORD
+115AUGDFWORD
 01Y1
 -SMITH/JOHN MR
-WP
+WPRQ
 9214555-1234-A
 6JSMITH
 7TAW/
-FPCASH
 ER
-TKTT</div>
+W‡PQ1‡FCASH</div>
   <ol class="annot">
-    <li><code>A15AUGDFWORD</code> — line 1 (AK2265, 5:39A departure) is the earliest flight on this display and always the first line shown for any route/date, so it's a safe "earliest flight" pick without needing to scan times.</li>
+    <li><code>115AUGDFWORD</code> — line 1 (AK2265, 5:39A departure) is the earliest flight on this display and always the first line shown for any route/date, so it's a safe "earliest flight" pick without needing to scan times.</li>
     <li><code>01Y1</code> — sells 1 seat, Y class, from line 1.</li>
     <li><code>-SMITH/JOHN MR</code> — adds the one passenger the single seat allows.</li>
-    <li><code>WP</code> — prices the itinerary (this flight/date has no schedule change on file, so nothing to resolve later).</li>
-    <li><code>9214555-1234-A</code> / <code>6JSMITH</code> / <code>7TAW/</code> / <code>FPCASH</code> — the remaining four fields end transaction always requires.</li>
+    <li><code>WPRQ</code> — prices the itinerary and saves the quote as PQ1 (this flight/date has no schedule change on file, so nothing to resolve later).</li>
+    <li><code>9214555-1234-A</code> / <code>6JSMITH</code> / <code>7TAW/</code> — the remaining fields of the P.R.I.N.T. minimum (phone, received-from, ticketing arrangement) that end transaction requires.</li>
     <li><code>ER</code> — saves the PNR and returns a record locator.</li>
-    <li><code>TKTT</code> — issues one ticket number for SMITH/JOHN MR.</li>
+    <li><code>W‡PQ1‡FCASH</code> — issues one ticket number for SMITH/JOHN MR.</li>
   </ol>
 </section>
 
 <section class="solution">
   <div class="solution-head"><span class="scenario-num">2</span><h3>A family with an infant and special requests</h3></div>
   <div class="cmdblock">SI
-A20SEPLAXJFK
+120SEPLAXJFK
 03Y2
 -SMITH/JOHN MR(INFSMITH/BABY/05JUL26)
 -SMITH/JANE MRS
-3BSCT-1
-3VGML-2
-3FQTVAA1234567-2/GLD
-41
-41-14A/1
-41-14G/2
-WP/ACME01
+3BSCT-1.1
+3VGML-2.1
+FFAA1234567-2.1
+4G1*
+4G1/14A-1.1
+4G1/14G-2.1
+WPAC*ACME01
 9213555-2000-A
 6JDOE
 7TAW/
-FPCCVI4111111111111111/0928
 ER
-TKTT</div>
+W‡PQ1‡F*VI4111111111111111/0928</div>
   <ol class="annot">
-    <li><code>A20SEPLAXJFK</code> — line 3 (JQ772) departs 8:33A, matching the brief.</li>
+    <li><code>120SEPLAXJFK</code> — line 3 (JQ772) departs 8:33A, matching the brief.</li>
     <li><code>03Y2</code> — sells 2 Y-class seats for the two adults (the infant doesn't count against this).</li>
     <li>Two separate <code>-</code> entries since the adults don't share a surname format constraint here — John's entry carries the infant suffix.</li>
-    <li><code>3BSCT-1</code> / <code>3VGML-2</code> — SSRs tied to passenger 1 (John) and passenger 2 (Jane) respectively by their pax number in the name list.</li>
-    <li><code>3FQTVAA1234567-2/GLD</code> — frequent flyer number tied to passenger 2 (Jane), with a Gold tier suffix. The passenger number and tier are each optional and independent of each other — <code>-2</code> and <code>/GLD</code> can be used together, alone, or dropped entirely for a PNR-level FQTV not attributed to anyone specific.</li>
-    <li><code>41</code> displays the seat map for segment 1 (a 777, 3-3-3 layout) — row 14 seats <code>B</code>/<code>C</code>/<code>D</code>/<code>E</code>/<code>F</code>/<code>H</code> are occupied on this generated map, so <code>14A</code> and <code>14G</code> are the two open seats actually assignable in that row. With 2 passengers on the PNR, the passenger number is required on assignment (omitting it — as with a solo passenger — gets rejected: <code>MULTIPLE PASSENGERS ON FILE - SPECIFY PASSENGER NUMBER</code>) — <code>41-14A/1</code> ties 14A to John, <code>41-14G/2</code> ties 14G to Jane. This attribution is what would let either seat follow its passenger through a later <code>SP</code> divide (see Scenario 4) instead of being dropped as unattributed.</li>
-    <li><code>WP/ACME01</code> — prices with the corporate discount code applied.</li>
-    <li><code>FPCCVI4111111111111111/0928</code> — Visa, masked to <code>XXXXXXXXXXXX1111</code> once stored.</li>
-    <li><code>ER</code> then <code>TKTT</code> — saves and issues 3 ticket numbers (John, Jane, and the infant).</li>
+    <li><code>3BSCT-1.1</code> / <code>3VGML-2.1</code> — SSRs tied to passenger 1 (John) and passenger 2 (Jane) respectively by their passenger reference (<code>-N.1</code>).</li>
+    <li><code>FFAA1234567-2.1</code> — frequent flyer number tied to passenger 2 (Jane). The passenger reference and the partner airline (<code>/BA</code>) are each optional.</li>
+    <li><code>4G1*</code> displays the seat map for segment 1 (a 777, 3-3-3 layout) — row 14 seats <code>B</code>/<code>C</code>/<code>D</code>/<code>E</code>/<code>F</code>/<code>H</code> are occupied on this generated map, so <code>14A</code> and <code>14G</code> are the two open seats actually assignable in that row. With 2 passengers on the PNR, the passenger number is required on assignment (omitting it — as with a solo passenger — gets rejected: <code>MULTIPLE PASSENGERS ON FILE - SPECIFY PASSENGER NUMBER</code>) — <code>4G1/14A-1.1</code> ties 14A to John, <code>4G1/14G-2.1</code> ties 14G to Jane. This attribution is what would let either seat follow its passenger through a later <code>SP</code> divide (see Scenario 4) instead of being dropped as unattributed.</li>
+    <li><code>WPAC*ACME01</code> — prices with the corporate discount code applied.</li>
+    <li><code>ER</code> then <code>W‡PQ1‡F*VI4111111111111111/0928</code> — saves, then issues 3 ticket numbers with the Visa (masked to <code>XXXXXXXXXXXX1111</code> once stored) (John, Jane, and the infant).</li>
   </ol>
 </section>
 
 <section class="solution">
   <div class="solution-head"><span class="scenario-num">3</span><h3>A connecting itinerary — and a schedule change</h3></div>
   <div class="cmdblock">SI
-A15AUGDFWORD
+115AUGDFWORD
 01Y7Y8
 -DOE/JANE MS
-WP
+WPRQ
 9214555-9999-A
 6JDOE
 7TAW/
-FPCASH
 ER
-WP
-TKTT
+WPRQ
+W‡PQ1‡FCASH
 X2
 X2,3</div>
   <ol class="annot">
-    <li>Same <code>A15AUGDFWORD</code> display as Scenario 1 — lines 7 (ET1276, DFW&rarr;FAZ) and 8 (VA176, FAZ&rarr;ORD) are this route/date's generated connection: line 7's destination (FAZ) matches line 8's origin, with a workable 47-minute connection.</li>
+    <li>Same <code>115AUGDFWORD</code> display as Scenario 1 — lines 7 (ET1276, DFW&rarr;FAZ) and 8 (VA176, FAZ&rarr;ORD) are this route/date's generated connection: line 7's destination (FAZ) matches line 8's origin, with a workable 47-minute connection.</li>
     <li><code>01Y7Y8</code> — 1 seat, Y class on both legs. Both segments come back tagged <code>MARRIED TO SEG2</code>/<code>MARRIED TO SEG1</code>.</li>
-    <li><code>WP</code> prices both legs together as one itinerary; the rest of the fields and <code>ER</code> save it as usual.</li>
-    <li>On redisplay after <code>ER</code>, a <code>** SCHEDULE CHANGE ON FILE **</code> notice appears against segment 1 (ET1276) — this flight/date combination always rolls a schedule change, so you'll see it every time. The notice tells you to re-price and reissue: a second <code>WP</code> clears it, and <code>TKTT</code> issues the ticket against the corrected time.</li>
+    <li><code>WPRQ</code> prices both legs together as one itinerary; the rest of the fields and <code>ER</code> save it as usual.</li>
+    <li>On redisplay after <code>ER</code>, a <code>** SCHEDULE CHANGE ON FILE **</code> notice appears against segment 1 (ET1276) — this flight/date combination always rolls a schedule change, so you'll see it every time. The notice tells you to re-price and reissue: a second <code>WPRQ</code> clears it, and <code>W‡PQ1‡FCASH</code> issues the ticket against the corrected time.</li>
     <li><code>X2</code> (cancelling just segment 1 alone) is rejected: <code>UNABLE TO CANCEL - ELEMENT 2 IS MARRIED TO ELEMENT 3 - CANCEL BOTH TOGETHER (X2,3)</code> — exactly the entry the error message names.</li>
     <li><code>X2,3</code> cancels both legs together, which succeeds.</li>
   </ol>
@@ -372,29 +368,28 @@ X2,3</div>
 <section class="solution">
   <div class="solution-head"><span class="scenario-num">4</span><h3>Splitting a party</h3></div>
   <div class="cmdblock">SI
-A10OCTJFKLHR
+110OCTJFKLHR
 03Y3
 -3WHITE/ROBERT MR/SUSAN MRS/EMILY MISS
-WP
+WPRQ
 9212555-4400-A
 6RWHITE
 7TAW/
-FPCASH
 ER
-TKTT
-SP3
-WP
+W‡PQ1‡FCASH
+D3
+WPRQ
 ER
-TKTT
-*{NEW LOCATOR SHOWN BY SP3}
-WP
+W‡PQ1‡FCASH
+*{NEW LOCATOR SHOWN BY D3}
+WPRQ
 ER
-TKTT</div>
+W‡PQ1‡FCASH</div>
   <ol class="annot">
-    <li><code>A10OCTJFKLHR</code> — line 3 (BA542) departs 9:17A, matching the brief.</li>
+    <li><code>110OCTJFKLHR</code> — line 3 (BA542) departs 9:17A, matching the brief.</li>
     <li><code>03Y3</code> then <code>-3WHITE/...</code> — one sell for all 3 seats, one name entry for all 3 passengers (shared surname, three given-name/title pairs).</li>
     <li>Price, complete, save, and ticket as usual — 3 ticket numbers issued.</li>
-    <li><code>SP3</code> — divides passenger 3 (Emily, the last name added) out. The response names the new PNR's record locator and confirms the original's is unchanged but needs re-saving. It also invalidates pricing/tickets on the <i>original</i> PNR (party size dropped from 3 to 2), which is why it needs another <code>WP</code>/<code>ER</code>/<code>TKTT</code> before it's clean again.</li>
+    <li><code>D3</code> — divides passenger 3 (Emily, the last name added) out. The response names the new PNR's record locator and confirms the original's is unchanged but needs re-saving. It also invalidates pricing/tickets on the <i>original</i> PNR (party size dropped from 3 to 2), which is why it needs another <code>WPRQ</code>/<code>ER</code>/<code>W‡PQ1‡FCASH</code> before it's clean again.</li>
     <li>Retrieving Emily's new PNR (<code>*{locator}</code>) shows her contact info, received-from, form of payment, and ticketing arrangement were all <b>copied</b> over automatically by the divide — only pricing and tickets need redoing on her side too, since her party size (now 1) also differs from the original 3. No need to re-enter phone/RF/FOP/ticketing on her PNR.</li>
   </ol>
 </section>
@@ -404,11 +399,10 @@ TKTT</div>
   <div class="cmdblock">SI
 0UA1900Y15NOVDFWORDNN12
 -12TBA/TBA
-WP
+WPRQ
 9214555-7000-A
 6GTOURS
 7TAW/
-FPCASH
 ER
 3DEPS
 ER
@@ -418,7 +412,7 @@ ER</div>
   <ol class="annot">
     <li><code>0UA1900Y15NOVDFWORDNN12</code> — a long/direct sell: airline UA, flight 1900, Y class, 15NOV, DFW&rarr;ORD, status NN, 12 seats. This bypasses the availability display entirely, which is the only way to book more seats than any one display line offers.</li>
     <li><code>-12TBA/TBA</code> — the group-placeholder shorthand: 12 identical, unnumbered <code>TBA/TBA</code> names in one entry, matching the real group-booking convention. Party size (12) matches the 12 seats just sold.</li>
-    <li><code>WP</code> and the phone/RF/ticketing/FOP entries complete every field the base <code>end transaction</code> rule requires.</li>
+    <li><code>WPRQ</code> and the phone/RF/ticketing entries complete the P.R.I.N.T. minimum that <code>end transaction</code> requires.</li>
     <li>The first <code>ER</code> is rejected: <code>PNR INCOMPLETE - GROUP DEPOSIT REQUIRED FOR 10+ PASSENGERS (ENTRY: 3DEPS)</code> — this only appears once every other field is already satisfied, since it's a bespoke check layered on top of (not a replacement for) the standard completeness rules.</li>
     <li><code>3DEPS</code> — records the group deposit as an SSR (<code>DEPS</code>/"GROUP DEPOSIT RECEIVED"). The second <code>ER</code> now succeeds and returns a record locator.</li>
     <li><code>X1</code> cancels the first <code>NM</code> element (the first <code>TBA/TBA</code> placeholder); <code>-DIAZ/CARLOS MR</code> adds his real name in an ordinary name entry — no dedicated "replace placeholder" command exists, since cancel-then-add already does the job. His name is appended as the new last name in the list (still 12 total).</li>

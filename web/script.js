@@ -312,9 +312,16 @@
     if(d < new Date(now.getFullYear(), now.getMonth(), now.getDate())) return null;
     return dateInfoFor(d);
   }
-  // "6P"/"630P"/"1215A" -> minutes since midnight, or null if not a real clock time.
+  // "6P"/"630P"/"1215A" (12-hour) or "1800" (exactly 4 digits, 24-hour, no suffix) ->
+  // minutes since midnight, or null if not a real clock time.
   function parseClock(numStr, ampm){
     if(!/^\d+$/.test(numStr)) return null;
+    if(!ampm){
+      if(numStr.length !== 4) return null;
+      const h24 = parseInt(numStr.slice(0,2),10), m24 = parseInt(numStr.slice(2),10);
+      if(h24 > 23 || m24 > 59) return null;
+      return h24 * 60 + m24;
+    }
     const hh = numStr.length <= 2 ? parseInt(numStr,10) : parseInt(numStr.slice(0,-2),10);
     const mm = numStr.length <= 2 ? 0 : parseInt(numStr.slice(-2),10);
     if(hh < 1 || hh > 12 || mm > 59) return null;
@@ -412,29 +419,29 @@
     return { airline, flightNum, dep, arr, duration, equip, classAvail, orig, dest, operatingAirline, operatingFlightNum };
   }
 
-  function genAvailability(dayStr, monStr, orig, dest, timeNum, ampm, airline){
+  function genAvailability(dayStr, monStr, orig, dest, timeNum, ampm, stops, airline){
     if(orig === dest){ printErr('FORMAT - ORIGIN AND DESTINATION CANNOT BE THE SAME'); return; }
     const dinfo = parseDate(dayStr, monStr);
     if(!dinfo){ printErr('INVALID DATE - CHECK ENTRY AND REENTER'); return; }
-    showAvailability(dinfo, orig, dest, timeNum, ampm, airline);
+    showAvailability(dinfo, orig, dest, timeNum, ampm, stops, airline);
   }
 
   // Real Sabre's 1R: availability for the last search's city pair reversed. Bare `1R` keeps
-  // the date; `1R{DD}`/`1R{DD}{MMM}` picks one; `1R+{N}`/`1R-{N}` (real Sabre types the add
-  // form with its currency-symbol key) shifts it N days; a trailing `{TIME}{A|P}` and/or
-  // `{SEP}{AL}` filter apply exactly as they do on a normal availability entry. Every date
-  // resolves relative to the LAST displayed availability's date, not today.
-  function returnAvailability(dayStr, monStr, dayOnly, sign, deltaStr, timeNum, ampm, airline){
+  // the date; `1R{DD}`/`1R{DD}{MMM}` picks one; `1R‡{N}` (the Cross of Lorraine key; ¥ is the
+  // same key and `+` an ASCII fallback) is N days after the outbound; the trailing time,
+  // /N, /D and ‡airline qualifiers apply exactly as they do on a normal availability entry.
+  // Every date resolves relative to the LAST displayed availability's date, not today.
+  function returnAvailability(dayStr, monStr, dayOnly, sign, deltaStr, timeNum, ampm, stops, airline){
     const last = state.lastAvail;
     if(!last){ printErr('NO AVAILABILITY DISPLAY IN CONTEXT - ENTER AVAIL FIRST'); return; }
     const base = last.dinfo.date;
     let dinfo;
     if(dayStr && monStr) dinfo = parseDateAfter(dayStr, monStr, base);
     else if(dayOnly) dinfo = parseDayAfter(dayOnly, base);
-    else if(sign) dinfo = shiftDate(base, sign === '-' ? -parseInt(deltaStr,10) : parseInt(deltaStr,10));
+    else if(sign) dinfo = shiftDate(base, parseInt(deltaStr,10));
     else dinfo = shiftDate(base, 0);
     if(!dinfo){ printErr('INVALID DATE - CHECK ENTRY AND REENTER'); return; }
-    showAvailability(dinfo, last.dest, last.orig, timeNum, ampm, airline);
+    showAvailability(dinfo, last.dest, last.orig, timeNum, ampm, stops, airline);
   }
 
   // Apply a departure-time and/or airline filter, then renumber lines from 1 (real Sabre
@@ -442,20 +449,22 @@
   // Nonstops stand alone; the connection legs after them are kept or dropped as consecutive
   // pairs, since half a connection is useless - a pair passes the time filter on its first
   // leg's departure and the airline filter only if both legs match.
-  function filterFlights(flights, numNonstops, minDep, airline){
+  function filterFlights(flights, numNonstops, minDep, nonstopOnly, airline){
     const groups = flights.slice(0, numNonstops).map(f => [f]);
     const tail = flights.slice(numNonstops);
     for(let i=0; i<tail.length; i+=2) groups.push(tail.slice(i, i+2));
     const kept = [];
     for(const g of groups){
       if(minDep !== null && g[0].dep < minDep) continue;
+      if(nonstopOnly && g.length > 1) continue;
       if(airline && g.some(f => f.airline !== airline)) continue;
       kept.push(...g);
     }
     return kept.map((f, i) => ({ ...f, line: i+1 }));
   }
 
-  function showAvailability(dinfo, orig, dest, timeNum, ampm, airline){
+  function showAvailability(dinfo, orig, dest, timeNum, ampm, stops, airline){
+    const nonstopOnly = !!stops;   // /N (non-stop) and /D (direct): every generated flight is a single nonstop leg
     let minDep = null;
     if(timeNum){
       minDep = parseClock(timeNum, ampm || '');
@@ -508,17 +517,18 @@
     }
     // Filters apply AFTER generation, never during it - the rng stream (and so every
     // unfiltered search's flights) stays byte-for-byte identical, filtered or not.
-    if(minDep !== null || airline){
-      flights = filterFlights(flights, numFlights, minDep, airline);
+    if(minDep !== null || airline || nonstopOnly){
+      flights = filterFlights(flights, numFlights, minDep, nonstopOnly, airline);
       if(!flights.length){ printErr('NO AVAILABILITY FOR REQUESTED CRITERIA'); return; }
     }
     state.lastAvail = { orig, dest, dinfo, flights };
 
     print(`** AIR AVAILABILITY **  ${orig}-${dest}  ${dinfo.day}${dinfo.mon}${dinfo.year}  ${dinfo.weekday}`, 'hd');
     print(`  ${cityName(orig)}  TO  ${cityName(dest)}`, 'dim');
-    if(minDep !== null || airline){
+    if(minDep !== null || airline || nonstopOnly){
       const applied = [];
       if(minDep !== null) applied.push(`DEPARTING AFTER ${minutesToClock(minDep)}`);
+      if(nonstopOnly) applied.push(stops === 'N' ? 'NON-STOP ONLY' : 'DIRECT ONLY');
       if(airline) applied.push(`AIRLINE ${airline}`);
       print(`  FILTERED: ${applied.join(', ')}`, 'dim');
     }
@@ -584,13 +594,13 @@
 
   // Real-world "flexible date" shopping: a fare-calendar glance across a window around
   // the target date, so an agent/traveler can see which nearby day is cheapest before
-  // committing to a specific A{DD}{MMM}{ORIG}{DEST} search. Modeled on genSchedule's
+  // committing to a specific 1{DD}{MMM}{ORIG}{DEST} search. Modeled on genSchedule's
   // "same shape, different letter" precedent (AF instead of A/S) and deliberately reuses
   // genAvailability's exact per-date seed for each date in the window, so a date here
   // that's also directly searched via A or S shows the literal same flights - same
   // established "one underlying schedule, different view" philosophy. Nonstop only, like
   // schedule (connections are a booking-time concept) - this is read-only, non-bookable
-  // shopping, so no PNR interaction and no completeness rule, matching FQ/DC/DAN's
+  // shopping, so no PNR interaction and no completeness rule, matching FQ and W/* W/-CC lookups's
   // existing precedent as pure lookups. Each date's fare estimate continues drawing from
   // that date's own local rng (discarded right after that iteration) rather than a
   // separate stream, so it can't affect anything else's generation either.
@@ -638,7 +648,7 @@
       print(` ${pad(dateStr,11)} ${pad(day.weekday,5)} ${pad(fareStr,13)} ${pad(clsStr,6)} ${numFlights}`);
     }
     printBlank();
-    print(`INDICATIVE BASE FARE ONLY - SEARCH THAT DATE (A{DD}{MMM}${orig}${dest}) TO VIEW/BOOK`, 'dim');
+    print(`INDICATIVE BASE FARE ONLY - SEARCH THAT DATE (1{DD}{MMM}${orig}${dest}) TO VIEW/BOOK`, 'dim');
   }
 
   function sellFromAvail(lineNum, cls, seats){
@@ -773,7 +783,7 @@
       logActivity('FARE QUOTE INVALIDATED - ITINERARY CHANGED');
     }
     if(hadTickets){
-      print('TICKETS VOIDED - ITINERARY CHANGED, REISSUE WITH TKTT OR EXCHANGE WITH WFR AFTER RE-PRICING', 'dim');
+      print('TICKETS VOIDED - ITINERARY CHANGED, REISSUE WITH W‡PQ1‡F... OR EXCHANGE WITH WFR AFTER RE-PRICING', 'dim');
       logActivity('TICKETS VOIDED - ITINERARY CHANGED');
     }
   }
@@ -789,7 +799,7 @@
   // this seeds off the route only and reuses the same shared spec constants (FARE_FORMULA/
   // CLASS_FARE_MULT/TAX_POOL) via its own parallel calculation, one indicative total per
   // booking class. Purely informational - no PNR mutation, no activity log entry, matching
-  // DC/DAN's existing precedent as pure lookups with no PNR side effects.
+  // W/* and W/-CC lookups' existing precedent as pure lookups with no PNR side effects.
   // Shared by fareQuoteShop's /{CLASS} rule view and priceItinerary's post-total FARE
   // RULES block, so the two can't drift apart on which fields they show. Cancellation
   // fee only means anything for a refundable fare (a nonrefundable fare is already
@@ -874,7 +884,7 @@
     return formatBaggagePieces(BAGGAGE_ALLOWANCE.pieces[cls]);
   }
 
-  function priceItinerary(mode, corpCode){
+  function priceItinerary(mode, corpCode, save){
     const p = state.pnr;
     if(p.segments.length === 0){ printErr('UNABLE TO PRICE - NO ITINERARY SEGMENTS'); return; }
     if(p.names.length === 0){ printErr('UNABLE TO PRICE - NAME FIELD REQUIRED PRIOR TO PRICING'); return; }
@@ -927,7 +937,7 @@
     p.pricing = {
       mode, baseFare, taxes, taxTotal, total, fareBasis, currency:'USD', rules, baggageAllowance,
       corporateCode: corporate ? { code: corpCode, label: corporate.label, discount: corporate.discount } : null,
-      childCount,
+      childCount, saved: !!save,
     };
 
     print(mode === 'WPNCS' ? '** LOWEST FARE - WPNCS (SUBJECT TO AVAILABILITY) **' : '** ITINERARY PRICING - WP **', 'hd');
@@ -1138,7 +1148,7 @@
           <table class="doc-table">
             <thead><tr><th>ISSUE DATE</th><th>PASSENGER NAME</th><th>TRANSACTION TYPE</th><th>DOCUMENT NUMBER</th></tr></thead>
             <tbody>${doc.tickets.map(t => `<tr><td>${issuedStr}</td><td>${e(t.passenger)}${t.isInfant ? ' (INFANT)' : ''}</td><td>Electronic Ticket</td><td class="mono">${e(t.ticketNum)}</td></tr>`).join('')}</tbody>
-          </table>` : `<div class="doc-card-body dim">NOT YET TICKETED${doc.mode === 'EMT' ? ' &mdash; RUN TKTT BEFORE THIS DOCUMENT REFLECTS ISSUED TICKETS' : ''}</div>`}
+          </table>` : `<div class="doc-card-body dim">NOT YET TICKETED${doc.mode === 'EMT' ? ' &mdash; TICKET WITH W‡PQ1‡F... BEFORE THIS DOCUMENT REFLECTS ISSUED TICKETS' : ''}</div>`}
         </div>`;
     }
 
@@ -1320,9 +1330,9 @@
     }
     print('. OPEN   X OCCUPIED   * YOUR ASSIGNMENT', 'dim');
     if(state.pnr.names.length > 1){
-      print(`ASSIGN WITH: 4${n}-{SEAT}/{PAX#}   e.g. 4${n}-14A/1 (multiple passengers on file - required)`, 'dim');
+      print(`ASSIGN WITH: 4G${n}/{SEAT}-{N}.1   e.g. 4G${n}/14A-1.1 (multiple passengers on file - required)`, 'dim');
     } else {
-      print(`ASSIGN WITH: 4${n}-{SEAT}   e.g. 4${n}-14A`, 'dim');
+      print(`ASSIGN WITH: 4G${n}/{SEAT}   e.g. 4G${n}/14A   (or 4G${n}/W window, 4G${n}/A aisle)`, 'dim');
     }
     renderSeatMapPanel(n, seg, map, mine);
     switchDockTab('seat');
@@ -1342,7 +1352,7 @@
       return;
     }
     if(!deck.cols.join('').includes(letter)){ printErr(`INVALID SEAT LETTER ${letter} - VALID: ${deck.cols.join(' ')}`); return; }
-    if(map.occupied.has(seatStr)){ printErr(`SEAT ${seatStr} NOT AVAILABLE - SELECT ANOTHER (SEE SEAT MAP: 4${n})`); return; }
+    if(map.occupied.has(seatStr)){ printErr(`SEAT ${seatStr} NOT AVAILABLE - SELECT ANOTHER (SEE SEAT MAP: 4G${n}*)`); return; }
     if(state.pnr.seats.some(s => s.segIdx === n-1 && s.seat === seatStr)){ printErr(`SEAT ${seatStr} ALREADY ASSIGNED ON THIS SEGMENT`); return; }
 
     const names = state.pnr.names;
@@ -1355,7 +1365,7 @@
       // unambiguous (unlike the solo case below), so this must be explicit rather than
       // silently leaving the assignment unattributed (which would make it impossible to
       // know which side of a later divide it belongs to - see dividePnr).
-      printErr(`MULTIPLE PASSENGERS ON FILE - SPECIFY PASSENGER NUMBER (ENTRY: 4${n}-${seatStr}/{PAX#})`);
+      printErr(`MULTIPLE PASSENGERS ON FILE - SPECIFY PASSENGER NUMBER (ENTRY: 4G${n}/${seatStr}-{N}.1)`);
       return;
     } else {
       // Exactly one passenger (or none yet) - unambiguous, so default rather than force
@@ -1370,15 +1380,63 @@
     refreshAndPrintPNR();
   }
 
+  // 4G{n}/W and 4G{n}/A: the first open window (outermost column of the deck) or aisle
+  // seat, the way real Sabre's generic seat request picks one without a specific seat.
+  function assignGenericSeat(n, kind, paxStr){
+    const seg = state.pnr.segments[n-1];
+    if(!seg){ printErr('INVALID SEGMENT NUMBER - CHECK ITINERARY'); return; }
+    const map = getSeatMap(seg);
+    for(const row of map.rows){
+      const cols = row.deck.cols.join('');
+      const letters = row.deck.cols.join('').split('');
+      const edge = new Set([letters[0], letters[letters.length-1]]);
+      const aisle = new Set();
+      for(const grp of row.deck.cols){
+        if(grp.length > 1){ aisle.add(grp[0]); aisle.add(grp[grp.length-1]); }
+      }
+      // An aisle seat borders a gap between column groups (so it is not the outer edge of the cabin).
+      const aisleOnly = new Set([...aisle].filter(c => !edge.has(c)));
+      const want = kind === 'W' ? edge : aisleOnly;
+      for(let i=0;i<cols.length;i++){
+        const letter = cols[i];
+        const id = `${row.num}${letter}`;
+        if(want.has(letter) && !row.seats[i] && !map.occupied.has(id)
+           && !state.pnr.seats.some(st => st.segIdx === n-1 && st.seat === id)){
+          assignSeat(n, id, paxStr);
+          return;
+        }
+      }
+    }
+    printErr(`NO ${kind === 'W' ? 'WINDOW' : 'AISLE'} SEAT AVAILABLE ON SEGMENT ${n}`);
+  }
+
+  // 4GX{n}[/{SEAT}|-{N}.1] and 4GXALL: delete seat assignments.
+  function cancelSeats(n, seat, pax){
+    const all = n === undefined;
+    const keep = [];
+    let removed = 0;
+    for(const st of state.pnr.seats){
+      const hit = all
+        || (st.segIdx === parseInt(n,10)-1 && (!seat || st.seat === seat) && (!pax || st.pax === parseInt(pax,10)));
+      if(hit) removed++; else keep.push(st);
+    }
+    if(!all && !state.pnr.segments[parseInt(n,10)-1]){ printErr('INVALID SEGMENT NUMBER - CHECK ITINERARY'); return; }
+    if(!removed){ printErr('NO MATCHING SEAT ASSIGNMENT ON FILE'); return; }
+    state.pnr.seats = keep;
+    print(`SEAT ASSIGNMENT CANCELLED - ${removed} SEAT${removed === 1 ? '' : 'S'}`);
+    logActivity(`SEAT ASSIGNMENT CANCELLED - ${removed} SEAT${removed === 1 ? '' : 'S'}`);
+    refreshAndPrintPNR();
+  }
+
   // ---------- seat map panel (GUI, browser-only) ----------
   // Supplementary to the ASCII map printed above - clicking an open seat types
-  // the real 4{n}-{seat} command and submits it through submitCommand(), it
+  // the real 4G{n}/{seat} command and submits it through submitCommand(), it
   // never mutates state directly. See notes/GUI Expansion Scope-Out.md.
   //
   // Re-renders the open seat-map panel (if any) against current PNR state -
   // called from refreshAndPrintPNR() so a seat cancelled via X{N} (or a segment
   // cancelled out from under it) stops showing as "mine"/occupied in the GUI,
-  // the same way the ASCII map only ever reflected state at the moment 4{N} was run.
+  // the same way the ASCII map only ever reflected state at the moment 4G{N}* was run.
   function refreshSeatMapPanelIfOpen(){
     if(seatMapPanel.classList.contains('hidden')) return;
     const segIdx = parseInt(seatMapPanel.dataset.segIdx, 10);
@@ -1391,7 +1449,7 @@
 
   // Segment switcher: only meaningful with more than one segment on file -
   // a solo segment has nothing to switch to, so the row stays hidden rather
-  // than showing a single, pointless tab. Tabs run the real 4{N} command
+  // than showing a single, pointless tab. Tabs run the real 4G{N}* command
   // (read-only - a seat map display mutates nothing) via submitCommand(),
   // same as an open seat cell does, rather than re-rendering the panel
   // directly - so the terminal's own ASCII map output and the PNR's
@@ -1409,7 +1467,7 @@
       btn.type = 'button';
       btn.className = 'seatmap-segtab' + (i === n-1 ? ' active' : '');
       btn.textContent = `SEG${i+1} ${s.orig}-${s.dest}`;
-      btn.addEventListener('click', () => submitCommand(`4${i+1}`));
+      btn.addEventListener('click', () => submitCommand(`4G${i+1}*`));
       seatMapSegSwitcher.appendChild(btn);
     });
   }
@@ -1474,7 +1532,7 @@
                 if(el) submitCommand(`X${el.num}`);
               });
             } else {
-              btn.addEventListener('click', () => submitCommand(`4${n}-${seatId}`));
+              btn.addEventListener('click', () => submitCommand(`4G${n}/${seatId}`));
             }
             g.appendChild(btn);
             idx++;
@@ -1770,14 +1828,14 @@
     const changedSegs = state.pnr.segments.filter(s => s.scheduleChanged);
     if(!state.pnr.pricing && changedSegs.length){
       printBlank();
-      print('** SCHEDULE CHANGE ON FILE - RE-PRICE (WP), THEN EXCHANGE (WFR) OR REISSUE (TKTT) **', 'err');
+      print('** SCHEDULE CHANGE ON FILE - RE-PRICE (WPRQ), THEN EXCHANGE (WFR) OR REISSUE (W‡PQ1‡F...) **', 'err');
       for(const s of changedSegs){ print(`  ${formatSegmentShort(s)}`, 'dim'); }
     }
     // A fresh re-price already exists and there's still a prior ticket to apply toward it -
     // ready for WFR{TICKET#}.
     if(state.pnr.pricing && state.pnr.priorTickets.length){
       printBlank();
-      print('** PRIOR TICKET ON FILE - EXCHANGE WITH WFR{TICKET#} OR REISSUE FRESH WITH TKTT **', 'dim');
+      print('** PRIOR TICKET ON FILE - EXCHANGE WITH WFR{TICKET#} OR REISSUE FRESH WITH W‡PQ1‡F... **', 'dim');
       for(const t of state.pnr.priorTickets){ print(`  ${t.passenger}${t.isInfant ? ' (INF)' : ''}  ${t.ticketNum}`, 'dim'); }
     }
     // Show-once (not show-until-resolved like the schedule-change alert above): clearing a
@@ -1829,12 +1887,15 @@
   function printFqtvOnly(){
     printPnrFiltered(e => e.kind === 'ssr' && state.pnr.ssrs[e.idx] && state.pnr.ssrs[e.idx].code === 'FQTV', 'FREQUENT FLYER ONLY', 'NO FREQUENT FLYER NUMBERS ON FILE');
   }
+  function printSeatsOnly(){
+    printPnrFiltered(e => e.kind === 'seat', 'SEATING ONLY', 'NO SEAT ASSIGNMENTS ON FILE');
+  }
   function printPriceQuoteOnly(){
     printPnrFiltered(e => e.kind === 'fq', 'PRICE QUOTE ONLY', 'NO PRICE QUOTE ON FILE - PRICE WITH WP');
   }
 
   // Baggage allowance is a computed value off the stored price quote, not a PNR element -
-  // not a printPnrFiltered() filter, same "pure lookup" precedent as FQ/DC/DAN.
+  // not a printPnrFiltered() filter, same "pure lookup" precedent as FQ and W/*.
   function showBaggageAllowance(){
     if(!state.pnr.pricing){ printErr('UNABLE TO DISPLAY BAGGAGE - PRICE THE ITINERARY FIRST (WP)'); return; }
     print('** BAGGAGE ALLOWANCE **', 'hd');
@@ -2167,7 +2228,7 @@
     // only reach a booking that already sits in storage: a real airline never changes a flight
     // in the same instant an agent creates the booking. So they're rolled only when this save
     // follows a retrieval (*{LOCATOR} / queue) of an already-saved PNR - the flag is consumed
-    // here, so a brand-new booking's ER/TKTT/ET flow is never ambushed by one.
+    // here, so a brand-new booking's ER/ticketing/ET flow is never ambushed by one.
     const airlineEventsDue = !!p.retrievedFromHistory;
     delete p.retrievedFromHistory;
 
@@ -2392,7 +2453,7 @@
     }
   }
 
-  // ---------- ticketing (TKTT) ----------
+  // ---------- ticketing (W‡PQ1‡F...) ----------
   function genTicketNumber(locator, identifier){
     const seed = hashStr(`${locator}${identifier}TKT`);
     const rng = mulberry32(seed);
@@ -2400,10 +2461,22 @@
     return serial;
   }
 
-  function issueTickets(){
+  // W‡PQ1‡F{CASH|CHECK|*VI...}: real Sabre ticketing takes the saved price quote and the
+  // form of payment in ONE entry, not as separate PNR fields beforehand.
+  function issueTickets(pqStr, fop, cardType, cardNum, mm, yy){
     const p = state.pnr;
     const incomplete = firstIncompleteMessage('issue_tickets');
     if(incomplete){ printErr(incomplete); return; }
+    if(!p.pricing.saved){ printErr('UNABLE TO TICKET - PRICE QUOTE NOT SAVED (ENTRY: WPRQ)'); return; }
+    if(parseInt(pqStr,10) !== 1){ printErr('UNABLE TO TICKET - PQ' + pqStr + ' NOT ON FILE (ONLY PQ1 EXISTS - SEE *PQS)'); return; }
+    if(fop === 'CASH') p.formOfPayment = { type:'CASH', display:'CASH' };
+    else if(fop === 'CHECK') p.formOfPayment = { type:'CHECK', display:'CHECK' };
+    else {
+      const month = parseInt(mm,10);
+      if(!CARD_TYPES[cardType]){ printErr(`UNKNOWN CARD TYPE ${cardType} - VALID: ${Object.keys(CARD_TYPES).join(' ')}`); return; }
+      if(month < 1 || month > 12){ printErr('INVALID EXPIRY MONTH - USE /MMYY'); return; }
+      p.formOfPayment = { type:'CC', display:`CC ${cardType} ${maskCard(cardNum)}  EXP ${mm}/${yy}  (${CARD_TYPES[cardType]})` };
+    }
 
     const validatingCarrier = p.segments[0].airline;
     const numericCode = AIRLINE_NUMERIC_CODES[validatingCarrier] || '000';
@@ -2431,25 +2504,34 @@
     refreshAndPrintPNR();
   }
 
-  function voidTickets(){
+  function voidTickets(nStr){
     const p = state.pnr;
     const incomplete = firstIncompleteMessage('void_tickets');
     if(incomplete){ printErr(incomplete); return; }
-
+    // WV{N}: N is the ticket's line in the ticket field (the TKT rows of *R); bare WV
+    // voids every ticket on file (this trainer's simplification).
+    let voided = p.tickets;
+    if(nStr){
+      const n = parseInt(nStr,10);
+      if(n < 1 || n > p.tickets.length){ printErr('INVALID TICKET LINE NUMBER - CHECK *R'); return; }
+      voided = [p.tickets[n-1]];
+    }
     print('** TICKET(S) VOIDED **', 'hd');
-    for(const t of p.tickets){
+    for(const t of voided){
       print(`  ${pad(t.passenger + (t.isInfant ? ' (INF)' : ''), 28)} ${t.ticketNum}`);
     }
-    const count = p.tickets.length;
-    p.tickets = [];
+    const count = voided.length;
+    p.tickets = p.tickets.filter(t => !voided.includes(t));
     logActivity(`TICKET(S) VOIDED - ${count} TICKET(S)`);
     refreshAndPrintPNR();
   }
 
-  function refundTickets(){
+  function refundTickets(nStr, doRefund){
     const p = state.pnr;
     const incomplete = firstIncompleteMessage('refund_tickets');
     if(incomplete){ printErr(incomplete); return; }
+    const line = parseInt(nStr,10);
+    if(line < 1 || line > p.tickets.length){ printErr('INVALID TICKET LINE NUMBER - CHECK *R'); return; }
 
     const rules = FARE_RULES[p.segments[0].cls] || null;
     if(rules && !rules.refundable){ printErr('UNABLE TO REFUND - NONREFUNDABLE FARE BASIS'); return; }
@@ -2457,6 +2539,14 @@
     const total = p.pricing ? p.pricing.total : 0;
     const fee = rules ? rules.cancellationFee : 0;
     const amount = Math.max(0, total - fee);
+    if(!doRefund){
+      // WFRATR{N} alone only displays the refund information, like real Sabre; /REF commits.
+      print('** REFUND INFORMATION **', 'hd');
+      print(`  TICKET ${p.tickets[line-1].ticketNum}   FARE BASIS ${p.pricing ? p.pricing.fareBasis : '-'}`, 'dim');
+      print(`  REFUND AMOUNT: USD ${amount.toFixed(2)}${fee ? `  (CANCELLATION FEE USD ${fee.toFixed(2)} DEDUCTED)` : ''}`);
+      print(`  TO REFUND (ALL TICKETS ON FILE) ENTER: WFRATR${line}/REF`, 'dim');
+      return;
+    }
     print('** TICKET(S) REFUNDED **', 'hd');
     for(const t of p.tickets){
       print(`  ${pad(t.passenger + (t.isInfant ? ' (INF)' : ''), 28)} ${t.ticketNum}`);
@@ -2531,53 +2621,58 @@
     print('GDS TRAINER ENTRY REFERENCE', 'hd');
     printBlank();
     print('SPECIAL KEYS', 'hd');
-    print('  *   Display key - retrieves/displays PNR data   e.g. *R, *H, *I');
-    print('  ¥   Item delimiter - separates an optional filter/qualifier from the rest of');
-    print('      an entry (availability time/airline filters, the 1R +N shift)   / also works');
-    print('  ‡   Chain key - runs several commands from one typed line, in order, each as');
-    print('      if entered separately   e.g. SI‡A15AUGDFWORD   (no fallback character - see');
-    print('      HELP\'s own note on why NOT to use it in place of ¥ above)');
+    print('  *   Display key - retrieves/displays PNR data   e.g. *A, *H, *I');
+    print('  ‡   Cross of Lorraine - separates qualifiers inside one entry (availability airline');
+    print('      filter, 1R‡7, ticketing W‡PQ1‡FCASH, email PE‡ADDRESS‡). Some fonts show it as ¥ -');
+    print('      both are accepted. Any other line containing it runs as several commands, in');
+    print('      order, each as if entered separately   e.g. SI‡115AUGDFWORD');
     print('  ¤   Change key - edits one line of a field in place, by that field\'s own prefix');
     print('      plus a line number scoped to that field   e.g. 92¤214555-9999-A   ~ also works');
-    print('  Type the real character directly with Ctrl+[ (¥), Ctrl+] (¤), or Ctrl+\\ (‡) -');
-    print('  inserts it at the cursor, same as any real GDS terminal\'s own keymap.');
-    print('  See each section below for exactly where these apply - full worked examples in');
-    print('  docs/SPECIAL-KEYS-GUIDE.md.');
+    print('  Type the real character with Ctrl+\\ (‡), Ctrl+[ (¥) or Ctrl+] (¤) - inserts it at');
+    print('  the cursor, like a real GDS terminal\'s own keymap. "/" works for ‡ in the airline filter.');
+    print('  Full worked examples in docs/SPECIAL-KEYS-GUIDE.md.');
     printBlank();
     print('SIGN ON/OFF', 'hd');
     print('  SI[sine/pcc]        Sign in           e.g. SI  or  SI1234AA/DFW1');
     print('  SO                  Sign out');
     printBlank();
     print('AVAILABILITY', 'hd');
-    print('  A{DD}{MMM}{ORG}{DST}   Air availability   e.g. A15AUGDFWORD');
-    print('  1{DD}{MMM}{ORG}{DST}   Air availability (alternate entry)  e.g. 115AUGDFWORD');
-    print('    optional filters, appended in this order:');
-    print('      {TIME}{A|P}   only flights departing at/after that time   e.g. A15AUGDFWORD11A');
-    print('      ¥{AL}        only that airline (¥ = the currency-symbol key; / also works)   e.g. A15AUGDFWORD¥AA');
+    print('  1{DD}{MMM}{ORG}{DST}   Air availability   e.g. 115AUGDFWORD   (A15AUG... is not an entry)');
+    print('    optional qualifiers, appended in this order:');
+    print('      {TIME}[A|P]   departing at/after a time - 12-hour or 24-hour   e.g. 115AUGDFWORD11A or ...1100');
+    print('      /N  /D        non-stop only / direct only                        e.g. 115AUGDFWORD/N');
+    print('      ‡{AL}         only that airline                                  e.g. 115AUGDFWORD‡AA');
     print('  1R                     Return availability: last search reversed, same date');
     print('  1R{DD}[{MMM}]          ... on that date   e.g. 1R20AUG  or  1R20');
-    print('  1R+{N}  1R-{N}         ... N days after/before the last search date   e.g. 1R+7');
-    print('                         (the same time/airline filters can follow any 1R)');
-    print('  AF{DD}{MMM}{ORG}{DST}  Flexible-date availability - lowest indicative fare per day');
-    print('                         across a +/-3 day window, nonstop only, not bookable directly');
-    print('                         e.g. AF15AUGDFWORD');
+    print('  1R‡{N}                 ... N days after the last search date   e.g. 1R‡7');
+    print('                         (the same time/airline qualifiers can follow any 1R)');
+    print('  AF{DD}{MMM}{ORG}{DST}  Flexible-date availability (simulator extension, not a real Sabre');
+    print('                         entry) - lowest indicative fare per day, +/-3 days, nonstop only');
     printBlank();
     print('SCHEDULE', 'hd');
     print('  S{DD}{MMM}{ORG}{DST}   Flight schedule, 7-day window from the given date -');
     print('                         times/equipment only, no booking classes or seats   e.g. S15AUGDFWORD');
     printBlank();
     print('FARES', 'hd');
-    print('  FQ{ORG}{DST}   Fare quote shop by city pair - indicative only, no PNR needed   e.g. FQDFWORD');
+    print('  FQ{ORG}{DST}[{DD}{MMM}]  Fare quote by city pair - indicative only   e.g. FQDFWORD15AUG');
+    print('  FQ{ORG}{DST}‡B{CLASS}    Fare rules for one booking class            e.g. FQDFWORD‡BY');
+    print('  WP                       Price the itinerary (shown, not saved)');
+    print('  WPRQ                     Price and save the quote as PQ1 (required before ticketing)');
+    print('  WPNC / WPNCS             Price without a corporate/negotiated fare / lowest fare');
+    print('  WPAC*{CODE}              Price with an account code   e.g. WPAC*ACME01');
+    print('  WP*BAG                   Display the priced itinerary\'s baggage allowance');
+    print('  *PQS  *PQ1               Display the stored price quote');
     printBlank();
     print('SELL', 'hd');
     print('  0{LN}{CLASS}{SEATS}                        Sell from avail line   e.g. 04Y1');
     print('  0{SEATS}{CLASS}{LN}{CLASS}{LN}             Sell a connection (two avail lines)   e.g. 02Y1M2');
     print('  0{AL}{FLT}{CLASS}{DD}{MMM}{ORG}{DST}{STATUS}{SEATS}');
     print('                                              Direct/long sell   e.g. 0AA100Y15AUGDFWORDNN1');
-    print('  A class at 0 remaining sells as a waitlist request (status HL) instead of', 'dim');
-    print('  being blocked - a real seat count still short-blocks as before.', 'dim');
+    print('A class at 0 remaining sells as a waitlist request (status HL) instead of', 'dim');
+    print('being blocked - a real seat count still short-blocks as before.', 'dim');
     printBlank();
     print('PNR BUILD', 'hd');
+    print('  Minimum to save (P.R.I.N.T.): Phone, Received-from, Itinerary, Name, Ticket arrangement.');
     print('  -{SURNAME}/{GIVEN} {TITLE}          Name field   e.g. -SMITH/JOHN MR');
     print('  -{N}{SURNAME}/{G1} {T1}/{G2} {T2}   Multiple passengers, same surname');
     print('                                       e.g. -2SMITH/JOHN MR/JANE MRS');
@@ -2588,82 +2683,84 @@
     print('                                       e.g. -SMITH/JOHNNY MSTR(CHD)');
     print('  9{NUMBER}-{LOC}                     Phone field   e.g. 9214555-1234-A');
     print('  9/{CTY}{NUMBER}-{LOC}               Phone field, out-of-area   e.g. 9/BOS617-555-1234-A');
-    print('  9E{ADDRESS}                         Email field   e.g. 9EJSMITH@EXAMPLE.COM');
+    print('  PE‡{ADDRESS}‡                       Email field   e.g. PE‡JSMITH@EXAMPLE.COM‡  (== types _)');
     print('  6{TEXT}                             Received from   e.g. 6JSMITH');
-    print('  5{TEXT}                             General remark (agency-internal, not sent to the carrier)   e.g. 5VIP - HANDLE WITH CARE');
-    print('  WP[/{CORPCODE}]                     Price itinerary (required before ticketing)   e.g. WP or WP/ACME01');
-    print('  WPNCS[/{CORPCODE}]                  Price - lowest fare regardless of availability');
+    print('  5{TEXT}                             General remark (agency-internal)   e.g. 5VIP - HANDLE WITH CARE');
     print('  7TAW/                               Ticketing: at will (ticket on/before departure)');
     print('  7TAW{DD}{MMM}/{HHMM}                Ticketing at will, queued to date/time');
-    print('  7TAX{DD}{MMM}/{HHMM}                Ticketing time limit   e.g. 7TAX16AUG/1800');
-    print('  FPCASH  /  FPCHECK                  Form of payment - cash / check');
-    print('  FPCC{TYPE}{CARDNUM}/{MMYY}          Form of payment - credit card   e.g. FPCCVI4111111111111111/1225');
-    print('                                       Card types: VI CA AX DC DS JC');
+    print('  7TAX{DD}{MMM}/{HHMM}                Ticketing time limit (simulator extension)');
     printBlank();
     print('TICKETING', 'hd');
-    print('  TKTT     Issue ticket(s) - requires a saved PNR (ER/ET) with fare quote,');
-    print('           ticketing arrangement, and form of payment already on file.');
-    print('           Distinct from the ticketing ARRANGEMENT above: TAW/TAX just sets');
-    print('           a deadline, TKTT actually issues ticket numbers. Changing the');
-    print('           itinerary after ticketing voids the ticket(s) - reissue with WP then TKTT.');
-    print('  TKTV     Void issued ticket(s) - same-day reversal, no penalty. Fare quote');
-    print('           and ticketing arrangement stay on file, so TKTT can reissue right away.');
-    print('  TKTR     Refund issued ticket(s) - clears the fare quote too (re-price with WP');
-    print('           before reissuing). Blocked for a nonrefundable fare basis.');
-    print('  WFR{TICKET#}   Exchange a previously issued ticket after a fare/itinerary');
-    print('                 change - applies the old ticket\'s value toward the freshly');
-    print('                 re-priced total (WP first), shows ADCOLL/residual, reissues.');
+    print('  W‡PQ1‡FCASH               Ticket the saved quote with a form of payment (ticketing');
+    print('  W‡PQ1‡FCHECK              needs a saved PNR with a fare quote saved by WPRQ). The form');
+    print('  W‡PQ1‡F*VI4111111111111111/0927   of payment travels IN the entry - there is no separate FP');
+    print('                            entry. Card types: VI CA AX DC DS JC.');
+    print('  WV{N}                     Void ticket line N (bare WV voids all) - same-day reversal.');
+    print('                            The saved quote stays on file, so W‡PQ1‡... can reissue.');
+    print('  WFRATR{N}                 Display refund information for ticket line N');
+    print('  WFRATR{N}/REF             Refund the tickets - clears the fare quote (re-price with WPRQ).');
+    print('                            Blocked for a nonrefundable fare basis.');
+    print('  WFR{TICKET#}              Exchange an issued ticket after a fare/itinerary change -');
+    print('                            13 digits, dash optional. Re-price first (WPRQ); shows');
+    print('                            ADCOLL/residual and reissues.');
+    print('  Changing the itinerary after ticketing voids the ticket(s) - reprice then reissue.');
     printBlank();
     print('SPECIAL SERVICE / OTHER SERVICE INFO', 'hd');
-    print('  3{SSRCODE}[-{PAX#}][/{TEXT}]   Special service request   e.g. 3VGML  or  3WCHR-1/AISLE SEAT');
+    print('  3{SSRCODE}[/{TEXT}][-{N}.1]    Special service request   e.g. 3VGML  or  3VGML/NO SOY-1.1');
     print('  3OSI{AL}{TEXT}                 Other service info   e.g. 3OSIAA VIP PASSENGER');
-    print('  3FQTV{AL}{NUMBER}[/{TIER}]     Frequent flyer number, optional tier   e.g. 3FQTVAA1234567 or 3FQTVAA1234567/GLD');
-    print('                                  Tiers: SLV GLD PLT DIA', 'dim');
-    print('  SSR codes: WCHR WCHS WCHC VGML BBML CHML KSML MOML DBML BLND DEAF UMNR PETC BSCT SPML XBAG', 'dim');
-    print('             DEPS (group deposit, 10+ pax) EXST/CBBG/STCR (extra seat purchase)', 'dim');
+    print('  FF{AL}{NUMBER}[/{AL2}][-{N}.1] Frequent flyer number   e.g. FFAA1234567 or FFAA1234567-1.1');
+    print('SSR codes: WCHR WCHS WCHC VGML BBML CHML KSML MOML DBML BLND DEAF UMNR PETC BSCT SPML XBAG', 'dim');
+    print('           DEPS (group deposit, 10+ pax) EXST/CBBG/STCR (extra seat purchase)', 'dim');
     printBlank();
     print('PASSENGER DOCUMENTS (APIS)', 'hd');
-    print('  3DOCS{TYPE}/{COUNTRY}/{NUMBER}/{NATIONALITY}/{DOB}/{SEX}/{EXPIRY}-{PAX#}[.{INFANT#}]');
-    print('    e.g. 3DOCSP/US/123456789/US/12JAN90/M/25DEC30-1', 'dim');
-    print('    infant e.g. 3DOCSP/US/123456789/US/12JAN26/M/25DEC30-1.1  (1st infant travelling with PAX 1)', 'dim');
-    print('    TYPE: P (passport). DOB/EXPIRY: DDMONYY. SEX: M or F.', 'dim');
+    print('  3DOCS/{TYPE}/{COUNTRY}/{NUMBER}/{NATIONALITY}/{DOB}/{SEX}/{EXPIRY}/{SURNAME}/{GIVEN}[-{N}.1]');
+    print('  e.g. 3DOCS/P/US/123456789/US/12JAN90/M/25DEC30/SMITH/JOHN-1.1', 'dim');
+    print('  TYPE: P (passport). DOB/EXPIRY: DDMONYY. SEX: M or F. Without -N.1 the passenger is', 'dim');
+    print('  matched by SURNAME/GIVEN against the names on file.', 'dim');
     printBlank();
     print('SEATS', 'hd');
-    print('  4{N}            Display seat map for itinerary segment N   e.g. 41');
-    print('  4{N}-{SEAT}     Assign a seat on segment N   e.g. 41-14A');
+    print('  4G{N}*          Display seat map for itinerary segment N   e.g. 4G1*');
+    print('  4G{N}/{SEAT}    Assign a seat on segment N   e.g. 4G1/14A   (add -N.1 to name the passenger)');
+    print('  4G{N}/W  4G{N}/A  First open window / aisle seat   e.g. 4G1/W');
+    print('  4GX{N}  4GX{N}/{SEAT}  4GXALL   Delete seats   e.g. 4GX1/14A');
+    print('  *B              Display seat assignments');
     printBlank();
     print('ENCODE / DECODE', 'hd');
-    print('  DC{CODE}        Decode a 3-letter airport/city code   e.g. DCORD');
-    print('  DAN{TEXT}       Search airports/cities by name   e.g. DANCHICAGO');
+    print('  W/*{CODE}       Decode a 3-letter airport/city code   e.g. W/*ORD');
+    print('  W/-CC{TEXT}     Encode: find a code from a city name      e.g. W/-CCCHICAGO');
+    print('  W/-AP{TEXT}     Encode: find a code from an airport name  e.g. W/-APLAGUARDIA');
     printBlank();
     print('PNR MANAGEMENT', 'hd');
-    print('  *R  or  *              Display current PNR');
+    print('  *A  or  *R  or  *      Display the whole PNR');
     print('  *H                     Display PNR activity history (chronological log)');
     print('  *{LOCATOR}             Retrieve PNR by record locator');
     print('  *I / *N / *P / *T      Display only: itinerary / names / contact (phone+email) /');
     print('                         ticketing (arrangement+tickets)');
-    print('  *PE / *FF / *PQ / *B   Display only: email / frequent flyer / price quote / baggage');
-    print('  SP{N}  or  SP{N},{M}   Divide passenger(s) into a new PNR   e.g. SP2 or SP2,3');
+    print('  *PE / *FF / *PQS / *B  Display only: email / frequent flyer / price quote / seating');
+    print('  D{N}  or  D{N}/{M}     Divide passenger(s) into a new PNR   e.g. D2 or D2/3  (a one-step');
+    print('                         simplification of the real multi-step divide)');
     print('                         Itinerary/contact/ticketing fields are copied to the new');
-    print('                         PNR; both PNRs then need a fresh fare quote (WP).');
+    print('                         PNR; both PNRs then need a fresh fare quote (WPRQ).');
     print('  X{N}                   Cancel numbered element N');
-    print('  X{N}-{M}, X{N},{M}     Cancel a range or list of elements');
+    print('  X{N}-{M}, X{N}/{M}     Cancel a range or list of elements   e.g. X3-5 or X2/5/7');
     print('  XI                     Cancel entire itinerary (all segments)');
+    print('  QP/{Q}  Q/{Q}  QC/     Place on queue / access next on queue / count queues');
     print('  Change key (¤, or ~ as an ASCII fallback) edits one line of a field in place -');
     print('  addressed by that field\'s own prefix plus a line number scoped to that field');
     print('  (e.g. "phone line 2"), not a PNR-wide element number:');
     print('    -{N}¤{SURNAME}/{GIVEN} {TITLE}   Change name line N      e.g. -1¤SMITH/JANE MRS');
     print('    9{N}¤{NUMBER}-{LOC}              Change phone line N     e.g. 92¤214555-9999-A');
-    print('    9E{N}¤{ADDRESS}                  Change email line N     e.g. 9E1¤JSMITH@EXAMPLE.COM');
+    print('    PE{N}¤{ADDRESS}                  Change email line N     e.g. PE1¤JSMITH@EXAMPLE.COM');
     print('    5{N}¤{TEXT}                      Change remark line N    e.g. 51¤VIP - HANDLE WITH CARE');
     print('    6¤{TEXT}                          Change received from    e.g. 6¤JSMITH');
     print('  Other field types (segments, seats, SSR, etc.) still need X{N} then re-add.');
-    print('  IG                     Ignore PNR (discard unsaved work)');
+    print('  I                      Ignore PNR (discard unsaved work)');
+    print('  IR                     Ignore changes and redisplay the PNR as last saved');
     print('  ER                     End transaction, redisplay');
     print('  ET                     End transaction, clear work area');
     printBlank();
     print('Everything above is entered on the command line and submitted with Enter.', 'dim');
-    print('Chain several commands in one line with ‡   e.g. SI‡A15AUGDFWORD', 'dim');
+    print('Chain several commands in one line with ‡   e.g. SI‡115AUGDFWORD', 'dim');
   }
 
   // ---------- sign in/out ----------
@@ -2815,11 +2912,13 @@
     refreshAndPrintPNR();
   }
 
-  function handleEmail(u){
-    const text = u.slice(2).trim();
+  function handleEmail(addr){
+    // "==" stands for an underscore (the key a real host terminal can't send), and
+    // "@" may arrive as "///" in real Sabre - only the underscore form is modeled.
+    const text = addr.trim().replace(/==/g, '_');
     const em = text.match(/^([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})$/);
     if(!em){
-      printErr('FORMAT - EMAIL MUST BE 9E{ADDRESS}  e.g. 9EJSMITH@EXAMPLE.COM'); return;
+      printErr('FORMAT - EMAIL MUST BE PE‡{ADDRESS}‡  e.g. PE‡JSMITH@EXAMPLE.COM‡'); return;
     }
     state.pnr.emails.push(em[1]);
     print(`EMAIL ADDED - ${em[1]}`);
@@ -2862,35 +2961,11 @@
     refreshAndPrintPNR();
   }
 
-  function addFopCash(){
-    state.pnr.formOfPayment = { type:'CASH', display:'CASH' };
-    print('FORM OF PAYMENT ADDED - CASH');
-    logActivity('FORM OF PAYMENT ADDED - CASH');
-    refreshAndPrintPNR();
-  }
-
-  function addFopCheck(){
-    state.pnr.formOfPayment = { type:'CHECK', display:'CHECK' };
-    print('FORM OF PAYMENT ADDED - CHECK');
-    logActivity('FORM OF PAYMENT ADDED - CHECK');
-    refreshAndPrintPNR();
-  }
-
-  function addFopCreditCard(type, num, mmStr, yy){
-    const mm = parseInt(mmStr,10);
-    if(!CARD_TYPES[type]){ printErr(`UNKNOWN CARD TYPE ${type} - VALID: ${Object.keys(CARD_TYPES).join(' ')}`); return; }
-    if(mm < 1 || mm > 12){ printErr('INVALID EXPIRY MONTH - USE MMYY'); return; }
-    const display = `CC ${type} ${maskCard(num)}  EXP ${mmStr}/${yy}  (${CARD_TYPES[type]})`;
-    state.pnr.formOfPayment = { type:'CC', display };
-    print(`FORM OF PAYMENT ADDED - ${display}`);
-    logActivity(`FORM OF PAYMENT ADDED - ${display}`);
-    refreshAndPrintPNR();
-  }
-
-  function addFqtv(airline, num, paxStr, tierCode){
+  function addFqtv(airline, num, paxStr, tierCode, partner){
     const paxNum = paxStr ? parseInt(paxStr,10) : null;
     if(paxStr && (paxNum < 1 || paxNum > state.pnr.names.length)){ printErr('INVALID PASSENGER NUMBER - CHECK NAME FIELD'); return; }
     let text = `FQTV ${airline} FREQUENT FLYER NUMBER  ${airline}${num}`;
+    if(partner) text += `  PARTNER ${partner}`;
     if(paxNum) text += `  PAX ${paxNum} (${state.pnr.names[paxNum-1]})`;
     if(tierCode){
       const tierName = LOYALTY_TIERS[tierCode];
@@ -2904,12 +2979,32 @@
     refreshAndPrintPNR();
   }
 
-  function addDocs(type, country, number, nationality, dob, sex, expiry, paxStr, infantStr){
+  function addDocs(type, country, number, nationality, dob, sex, expiry, surname, given, paxStr){
     const desc = DOCUMENT_TYPES[type];
     if(!desc){ printErr(`UNKNOWN DOCUMENT TYPE ${type} - VALID: ${Object.keys(DOCUMENT_TYPES).join(' ')}`); return; }
+    // Passenger: the -N.1 suffix when given, otherwise whichever name on file matches the
+    // SURNAME/GIVEN typed in the entry (real DOCS entries carry the name inline).
+    const infantStr = null;
+    let infantFound = null;
+    if(!paxStr){
+      const want = `${surname.trim()}/${given.trim()}`;
+      const idx = state.pnr.names.findIndex(n => n === want || n.startsWith(want + ' '));
+      if(idx >= 0) paxStr = String(idx + 1);
+      else {
+        // An infant's own DOCS entry: matched by the infant's name, filed against the adult.
+        const inf = state.pnr.infants.find(i => i.surname === surname.trim() && i.given === given.trim());
+        if(inf){
+          const ai = state.pnr.names.indexOf(inf.adult);
+          if(ai >= 0){
+            paxStr = String(ai + 1);
+            infantFound = state.pnr.infants.filter(i => i.adult === inf.adult).indexOf(inf) + 1;
+          }
+        }
+      }
+    }
     const paxNum = parseInt(paxStr,10);
     if(!paxNum || paxNum < 1 || paxNum > state.pnr.names.length){ printErr('INVALID PASSENGER NUMBER - CHECK NAME FIELD'); return; }
-    let infantNum = null;
+    let infantNum = infantFound;
     if(infantStr){
       infantNum = parseInt(infantStr,10);
       const adultInfants = state.pnr.infants.filter(inf => inf.adult === state.pnr.names[paxNum-1]);
@@ -2999,7 +3094,7 @@
   function handleCancel(rangeStr){
     const nums = [];
     let valid = true;
-    for(const part of rangeStr.split(',')){
+    for(const part of rangeStr.split(/[,/]/)){
       if(part.includes('-')){
         const bounds = part.split('-');
         const a = parseInt(bounds[0],10), b = parseInt(bounds[1],10);
@@ -3013,6 +3108,14 @@
     }
     if(!valid || nums.length === 0){ printErr('INVALID ELEMENT RANGE - CHECK ENTRY AND REENTER'); return; }
     cancelElements(nums);
+  }
+
+  // IR: ignore the work-area edits and redisplay the PNR as last saved (a never-saved PNR has
+  // no saved copy to go back to, so it is simply ignored like I).
+  function ignoreAndRetrieve(){
+    const loc = state.pnr.locator;
+    if(loc && state.history[loc]){ retrieveByLocator(loc); print('CHANGES IGNORED - PNR REDISPLAYED AS LAST SAVED', 'dim'); }
+    else ignorePnr();
   }
 
   function ignorePnr(){
@@ -3029,36 +3132,35 @@
   const HANDLERS = {
     SIGN_OUT: () => signOut(),
     HELP: () => showHelp(),
-    AVAILABILITY: (raw, day, mon, orig, dest, timeNum, ampm, airline) => genAvailability(day, mon, orig, dest, timeNum, ampm, airline),
-    AVAILABILITY_RETURN: (raw, day, mon, dayOnly, sign, delta, timeNum, ampm, airline) => returnAvailability(day, mon, dayOnly, sign, delta, timeNum, ampm, airline),
+    AVAILABILITY: (raw, day, mon, orig, dest, timeNum, ampm, stops, airline) => genAvailability(day, mon, orig, dest, timeNum, ampm, stops, airline),
+    AVAILABILITY_RETURN: (raw, day, mon, dayOnly, sign, delta, timeNum, ampm, stops, airline) => returnAvailability(day, mon, dayOnly, sign, delta, timeNum, ampm, stops, airline),
     AVAILABILITY_FLEXIBLE: (raw, day, mon, orig, dest) => genFlexibleAvailability(day, mon, orig, dest),
     SCHEDULE_DISPLAY: (raw, day, mon, orig, dest) => genSchedule(day, mon, orig, dest),
     SELL_FROM_AVAIL: (raw, line, cls, seats) => sellFromAvail(parseInt(line,10), cls, parseInt(seats,10)),
     SELL_CONNECTION: (raw, seats, cls1, line1, cls2, line2) => sellConnection(parseInt(seats,10), cls1, parseInt(line1,10), cls2, parseInt(line2,10)),
     LONG_SELL: (raw, al, flt, cls, day, mon, orig, dest, status, seats) => directSell(al, flt, cls, day, mon, orig, dest, status, parseInt(seats,10)),
     NAME_FIELD: (raw) => handleName(raw),
-    EMAIL: (raw) => handleEmail(raw),
+    EMAIL: (raw, addr) => handleEmail(addr),
     PHONE: (raw) => handlePhone(raw),
     RECEIVED_FROM: (raw) => handleReceivedFrom(raw),
     GENERAL_REMARK: (raw) => handleGeneralRemark(raw),
-    PRICE_ITINERARY: (raw, mode, corpCode) => priceItinerary(mode, corpCode),
-    FARE_QUOTE_SHOP: (raw, orig, dest, cls) => fareQuoteShop(orig, dest, cls),
+    PRICE_ITINERARY: (raw, suffix, corpCode) => priceItinerary(suffix === 'NC' || suffix === 'NCS' ? 'WPNCS' : 'WP', corpCode, suffix === 'RQ'),
+    FARE_QUOTE_SHOP: (raw, orig, dest, date, cls) => fareQuoteShop(orig, dest, cls),
     TICKETING_AT_WILL: () => addTicketingAtWill(),
     TICKETING_AT_WILL_DATED: (raw, day, mon, time) => addTicketingAtWillDated(day, mon, time),
     TICKETING_TIME_LIMIT: (raw, day, mon, time) => addTicketingTimeLimit(day, mon, time),
-    FOP_CASH: () => addFopCash(),
-    FOP_CHECK: () => addFopCheck(),
-    FOP_CREDIT_CARD: (raw, type, num, mm, yy) => addFopCreditCard(type, num, mm, yy),
-    ISSUE_TICKETS: () => issueTickets(),
-    VOID_TICKETS: () => voidTickets(),
-    REFUND_TICKETS: () => refundTickets(),
-    EXCHANGE_TICKET: (raw, ticketNum) => exchangeTicket(ticketNum),
-    DOCS: (raw, type, country, number, nationality, dob, sex, expiry, pax, infant) => addDocs(type, country, number, nationality, dob, sex, expiry, pax, infant),
-    SSR_FQTV: (raw, airline, num, pax, tier) => addFqtv(airline, num, pax, tier),
+    ISSUE_TICKETS: (raw, pq, fop, type, num, mm, yy) => issueTickets(pq, fop, type, num, mm, yy),
+    VOID_TICKETS: (raw, n) => voidTickets(n),
+    REFUND_TICKETS: (raw, n, ref) => refundTickets(n, !!ref),
+    EXCHANGE_TICKET: (raw, ticketNum) => exchangeTicket(ticketNum.replace(/^(\d{3})-?(\d{10})$/, '$1-$2')),
+    DOCS: (raw, type, country, number, nationality, dob, sex, expiry, surname, given, pax) => addDocs(type, country, number, nationality, dob, sex, expiry, surname, given, pax),
+    SSR_FQTV: (raw, airline, num, partner, pax) => addFqtv(airline, num, pax, null, partner),
     OSI: (raw, airline, text) => addOsi(airline, text),
-    SSR: (raw, code, pax, freeText) => addSsr(code, pax, freeText),
+    SSR: (raw, code, freeText, pax) => addSsr(code, pax, freeText),
     SEAT_MAP: (raw, n) => showSeatMap(parseInt(n,10)),
     SEAT_ASSIGN: (raw, n, seat, pax) => assignSeat(parseInt(n,10), seat, pax),
+    SEAT_ASSIGN_GENERIC: (raw, n, kind, pax) => assignGenericSeat(parseInt(n,10), kind, pax),
+    SEAT_CANCEL: (raw, n, seat, pax) => cancelSeats(n, seat, pax),
     DECODE_AIRPORT: (raw, code) => decodeAirport(code),
     SEARCH_AIRPORTS: (raw, term) => searchAirports(term),
     PNR_REDISPLAY: () => refreshAndPrintPNR(),
@@ -3071,19 +3173,21 @@
     PNR_FILTER_EMAIL: () => printEmailOnly(),
     PNR_FILTER_FQTV: () => printFqtvOnly(),
     PNR_FILTER_PRICE_QUOTE: () => printPriceQuoteOnly(),
+    PNR_FILTER_SEATS: () => printSeatsOnly(),
     PNR_BAGGAGE_DISPLAY: () => showBaggageAllowance(),
     CHANGE_NAME: (raw, n, newText) => changeName(parseInt(n,10), newText),
     CHANGE_PHONE: (raw, n, newText) => changePhone(parseInt(n,10), newText),
     CHANGE_EMAIL: (raw, n, newText) => changeEmail(parseInt(n,10), newText),
     CHANGE_REMARK: (raw, n, newText) => changeRemark(parseInt(n,10), newText),
     CHANGE_RECEIVED_FROM: (raw, newText) => changeReceivedFrom(newText),
-    DIVIDE_PNR: (raw, nums) => dividePnr(nums),
+    DIVIDE_PNR: (raw, nums) => dividePnr(nums.replace(/\.\d+/g, '').replace(/\//g, ',')),
     QUEUE_ENQUEUE: (raw, n) => queueEnqueue(n),
     QUEUE_NEXT: (raw, n) => queueNext(n),
     QUEUE_COUNT: (raw, n) => queueCount(n),
     CANCEL_ITINERARY: () => cancelItinerary(),
     CANCEL_ELEMENTS: (raw, rangeStr) => handleCancel(rangeStr),
     IGNORE: () => ignorePnr(),
+    IGNORE_RETRIEVE: () => ignoreAndRetrieve(),
     END_TRANSACT_ER: () => endTransaction('ER'),
     END_TRANSACT_ET: () => endTransaction('ET'),
     END_TRANSACT_EM: () => endTransaction('EM'),
@@ -3096,21 +3200,22 @@
   // repeating pattern) and stays hardcoded here. Everything after it is spec-driven from
   // COMMAND_GRAMMAR (spec/command-grammar.json) - one ordered list, first match wins.
   const COMPILED_GRAMMAR = COMMAND_GRAMMAR.map(entry => ({ ...entry, re: new RegExp(entry.pattern) }));
+  // Entries flagged "qualifiers" in the grammar use the Cross of Lorraine key INSIDE one entry
+  // (123DECTLVNYC‡LY). Anywhere else the same key chains separate entries (SI‡1...).
+  const QUALIFIER_ENTRIES = COMPILED_GRAMMAR.filter(entry => entry.qualifiers);
 
-  // A single typed line may chain several commands with ‡ (e.g. SI‡A15AUGDFWORD), run in
-  // order as if each had been typed and entered separately - including each one re-checking
-  // the signed-in gate below. Split here, before any other parsing, rather than at the echo
-  // layer in submitCommand(), so a chained line still produces exactly one '> COMMAND' echo
-  // (what tests/cdp.py's split_transcript keys off) and each piece gets its own full
-  // dispatch. Deliberately no ASCII fallback character (no ';') - unlike ¥'s '/' fallback, a
-  // chaining delimiter risks colliding with legitimate free text (a remark/OSI/received-from
-  // value containing it would be silently mis-split); ‡ alone avoids that the same way it
-  // already does as the existing availability-filter alternate character.
+  // The Cross of Lorraine key does two jobs in real Sabre, so one typed line is read in two
+  // steps. If the whole line is a single entry that takes ‡ qualifiers (availability with an
+  // airline filter, a ticketing entry, ...) it runs as that one entry. Otherwise the key
+  // chains: each piece runs in order as if typed and entered on its own, re-checking the
+  // signed-in gate (SI‡115AUGDFWORD). The key is ‡; ¥ is how some fonts and keyboards show
+  // the same key, so both split and qualify alike. Splitting happens here, before any other
+  // parsing, rather than in submitCommand(), so a chained line still echoes once.
   function processCommand(raw){
     const cmd = raw.trim();
     if(cmd.length === 0) return;
-    if(cmd.includes('‡')){
-      for(const part of cmd.split('‡')){
+    if(/[‡¥]/.test(cmd) && !QUALIFIER_ENTRIES.some(entry => entry.re.test(cmd.toUpperCase()))){
+      for(const part of cmd.split(/[‡¥]/)){
         const trimmed = part.trim();
         if(trimmed) processCommand(trimmed);
       }
@@ -3133,6 +3238,8 @@
       }
     }
 
+    // Real Sabre has no "A" availability entry: availability starts with the digit 1.
+    if(/^A\d/.test(U)){ printErr('¥ INVALID ACTION CODE ¥  (AVAILABILITY STARTS WITH 1, E.G. 115AUGDFWORD)'); return; }
     printErr('FORMAT - INVALID ENTRY, CHECK ENTRY AND REENTER (TYPE HELP)');
   }
 
@@ -3168,6 +3275,16 @@
   // Character Viewer, etc. - those still work too, this is just a faster in-app path).
   // See SPECIAL-KEYS-GUIDE.md.
   const SPECIAL_KEY_SHORTCUTS = { '[': '¥', ']': '¤', '\\': '‡' };
+
+  // Real GDS terminals are all-caps: uppercase as the user types, keeping the cursor put.
+  inputEl.addEventListener('input', () => {
+    const up = inputEl.value.toUpperCase();
+    if(up !== inputEl.value){
+      const s0 = inputEl.selectionStart, e0 = inputEl.selectionEnd;
+      inputEl.value = up;
+      inputEl.setSelectionRange(s0, e0);
+    }
+  });
 
   inputEl.addEventListener('keydown', (e) => {
     if(e.ctrlKey && !e.altKey && !e.metaKey && SPECIAL_KEY_SHORTCUTS[e.key]){
@@ -3405,7 +3522,7 @@
   }
 
   // ---------- encode/decode lookup panel (GUI, browser-only) ----------
-  // Live search over the same AIRPORTS/AIRLINES data DC/DAN already use -
+  // Live search over the same AIRPORTS/AIRLINES data W/* and W/-CC already use -
   // mirrors real Sabre's "Encode/Decode" sidebar tool. Airport rows run the
   // real DC{code} command via submitCommand() when clicked - safe to do
   // without violating the "GUI must not offer a point-and-click alternative
@@ -3463,9 +3580,9 @@
         const row = document.createElement('button');
         row.type = 'button';
         row.className = 'lookup-row';
-        row.title = `Run DC${r.code}`;
+        row.title = `Run W/*${r.code}`;
         row.innerHTML = `<span class="lookup-code">${escapeHtml(r.code)}</span><span class="lookup-main"><span class="lookup-name">${escapeHtml(r.name.toUpperCase())}</span><span class="lookup-sub">${escapeHtml(r.city.toUpperCase())}, ${escapeHtml(r.country.toUpperCase())}</span></span>`;
-        row.addEventListener('click', () => submitCommand(`DC${r.code}`));
+        row.addEventListener('click', () => submitCommand(`W/*${r.code}`));
         lookupResults.appendChild(row);
       }
     }
@@ -3565,10 +3682,10 @@
     { num:'F4',  label:'DISPLAY PNR', cmd:'*R' },
     { num:'F5',  label:'PNR HISTORY', cmd:'*H' },
     { num:'F6',  label:'PRICE',       cmd:'WP' },
-    { num:'F7',  label:'TICKET',      cmd:'TKTT' },
+    { num:'F7',  label:'TICKET',      cmd:'W‡PQ1‡FCASH' },
     { num:'F8',  label:'END + REDISPLAY', cmd:'ER' },
     { num:'F9',  label:'END TRANSACT', cmd:'ET' },
-    { num:'F10', label:'IGNORE',      cmd:'IG' },
+    { num:'F10', label:'IGNORE',      cmd:'I' },
   ];
   const fkeysEl = document.getElementById('fkeys');
   for(const fk of FKEYS){
@@ -3605,7 +3722,7 @@
     if(!settings.dockVisible){ settings.dockVisible = true; applySettings(); saveSettings(); }
     // Seat Map is only ever reachable here once a segment exists (the
     // button/menu item hides otherwise - see syncSeatMapAvailability()), but
-    // no segment may have been explicitly viewed via 4{N} yet. Rather than
+    // no segment may have been explicitly viewed via 4G{N}* yet. Rather than
     // switchDockTab('seat') bouncing to the PNR tab in that case (its guard
     // against showing a stale/nonexistent segment), default to the first
     // segment through the real command - the same "run the real read-only

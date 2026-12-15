@@ -7,6 +7,35 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Entries now follow the official Sabre quick-reference guide.** Several
+  entries changed to match what a real Sabre session accepts. Old forms are
+  no longer recognised, so scripts and notes that used them need updating:
+  - Availability is `1` only (`115AUGDFWORD`); `A15AUGDFWORD` now returns
+    `INVALID ACTION CODE`. Qualifiers: a 12- or 24-hour departure time, `/N`
+    (non-stop) or `/D` (direct), and `‡AA` for an airline.
+  - `‡` (Cross of Lorraine) is one key that separates a qualifier from an
+    entry and also chains commands; `¥` is accepted as the same key.
+  - Seats are the `4G` family: `4G1*` map, `4G1/14A-1.1` assign, `4G1/W` or
+    `/A` window/aisle, `4GX1/14A` cancel; `*B` lists seats on file and
+    `WP*BAG` shows baggage.
+  - Pricing is `WP`, `WPRQ` (price and save as PQ1), `WPNC`, `WPAC*code`;
+    `*PQS` shows the stored quote.
+  - Ticketing takes the form of payment inside the entry:
+    `W‡PQ1‡FCASH`, `W‡PQ1‡FCHECK`, `W‡PQ1‡F*VI4111111111111111/0927`. The
+    separate `FP…` entries and `TKTT` are gone. Void is `WV`, refund is
+    `WFRATR1` (display) and `WFRATR1/REF`, exchange is `WFR` plus the ticket.
+  - A PNR now saves with the real P.R.I.N.T. minimum (phone, received-from,
+    itinerary, name, ticketing arrangement). A fare quote and form of payment
+    are needed to ticket, not to save.
+  - `I` and `IR` replace `IG`; `D2` replaces `SP2`; queues are `QP/25`,
+    `Q/25`, `QC/`; `X2/5/7` and `XIA` cancel; `PE‡address‡` adds an email;
+    `FFAA1234567-1.1` adds a frequent flyer number; `3DOCS/P/...` uses the
+    slash form with surname and given name; `W/*ORD` and `W/-CCCHICAGO`
+    replace `DC` and `DAN`; `FQDFWORD‡BY` shows fare rules; `*A` redisplays.
+  - HELP, the Format Finder, PF keys, guides, scenarios and quiz were all
+    rewritten to the new entries. `AF`, `EM`/`EMI`/`EMT` and `7TAX` are kept
+    as simulator extensions and labelled that way.
+
 - **Command quiz rebuilt.** It now matches the app's look and has a setup
   screen: choose 5 to 50 questions (in steps of 5) and a level (mixed,
   Foundations, Working agent or Expert). Questions are drawn at random from a

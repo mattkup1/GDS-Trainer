@@ -27,15 +27,14 @@ class Scenario:
 # ---------- reusable step fragments ----------
 
 SIGN_IN = Step("SI", expect_contains=["SIGN IN COMPLETE"])
-AVAIL_DFW_ORD = Step("A15AUGDFWORD", expect_contains=["AIR AVAILABILITY", "DFW-ORD"])
+AVAIL_DFW_ORD = Step("115AUGDFWORD", expect_contains=["AIR AVAILABILITY", "DFW-ORD"])
 SELL_1_SEAT = Step("01Y1", expect_contains=["SEGMENT SOLD"])
 SELL_2_SEATS = Step("01Y2", expect_contains=["SEGMENT SOLD"])
 NAME_SMITH = Step("-SMITH/JOHN MR", expect_contains=["NAME ADDED", "SMITH/JOHN MR"])
 PHONE_VALID = Step("9214555-1234-A", expect_contains=["PHONE ADDED"])
 RECEIVED_FROM = Step("6JSMITH", expect_contains=["RECEIVED FROM ADDED"])
-PRICE = Step("WP", expect_contains=["ITINERARY PRICING", "FARE BASIS"])
+PRICE = Step("WPRQ", expect_contains=["ITINERARY PRICING", "FARE BASIS"])
 TICKETING_AT_WILL = Step("7TAW/", expect_contains=["TICKETING ARRANGEMENT ADDED"])
-FOP_CASH = Step("FPCASH", expect_contains=["FORM OF PAYMENT ADDED", "CASH"])
 
 
 def _priced_single_pax_setup() -> list[Step]:
@@ -50,7 +49,7 @@ SCENARIOS: list[Scenario] = [
     Scenario(
         "sign_in_gate",
         [
-            Step("A15AUGDFWORD", expect_contains=["NOT SIGNED IN"]),
+            Step("115AUGDFWORD", expect_contains=["NOT SIGNED IN"]),
             SIGN_IN,
             AVAIL_DFW_ORD,
         ],
@@ -106,12 +105,16 @@ SCENARIOS: list[Scenario] = [
             # to the outbound date, not to today.
             Step("1R10JUL", expect_contains=["ORD-DFW", "10JUL2027"]),
             AVAIL_DFW_ORD,
+            # The Cross of Lorraine key (‡, or ¥ as some fonts show it) adds days after the
+            # outbound; "+" is an ASCII fallback for keyboards with neither.
+            Step("1R‡5", expect_contains=["ORD-DFW", "20AUG2026"]),
+            AVAIL_DFW_ORD,
+            Step("1R¥5", expect_contains=["ORD-DFW", "20AUG2026"]),
+            AVAIL_DFW_ORD,
             Step("1R+5", expect_contains=["ORD-DFW", "20AUG2026"]),
             AVAIL_DFW_ORD,
-            Step("1R-1", expect_contains=["ORD-DFW", "14AUG2026"]),
-            AVAIL_DFW_ORD,
-            # Frozen "today" is 14AUG, so 15AUG - 3 days is already past.
-            Step("1R-3", expect_contains=["INVALID DATE"]),
+            # Real Sabre has no 1R-N form (only dates and ‡N), so it is rejected.
+            Step("1R-1", expect_contains=["FORMAT"]),
             Step("1R99", expect_contains=["INVALID DATE"]),
         ],
     ),
@@ -127,7 +130,7 @@ SCENARIOS: list[Scenario] = [
             NAME_SMITH,
             PHONE_VALID,
             RECEIVED_FROM,
-            Step("WP", expect_contains=["ITINERARY PRICING", "TRIP TYPE: ROUND TRIP"]),
+            Step("WPRQ", expect_contains=["ITINERARY PRICING", "TRIP TYPE: ROUND TRIP"]),
         ],
     ),
     Scenario(
@@ -138,30 +141,52 @@ SCENARIOS: list[Scenario] = [
             # line 2 UA 2561 (649A), ..., line 5 F9 2952 (1144A) - empirically confirmed, same as
             # the codeshare/schedule scenarios rely on.
             Step(
-                "A15AUGDFWORD¥AA",
+                "115AUGDFWORD‡AA",
                 expect_contains=["FILTERED: AIRLINE AA", "AA 2265"],
                 expect_not_contains=["UA 2561"],
             ),
-            # ASCII "/" fallback for the airline-filter separator.
-            Step("A15AUGDFWORD/AA", expect_contains=["FILTERED: AIRLINE AA", "AA 2265"]),
+            # ¥ is the same Cross of Lorraine key as ‡ (some fonts show it that way), and
+            # "/" is an ASCII fallback for keyboards with neither.
+            Step("115AUGDFWORD¥AA", expect_contains=["FILTERED: AIRLINE AA", "AA 2265"]),
+            Step("115AUGDFWORD/AA", expect_contains=["FILTERED: AIRLINE AA", "AA 2265"]),
             Step(
-                "A15AUGDFWORD11A",
+                "115AUGDFWORD11A",
+                expect_contains=["FILTERED: DEPARTING AFTER 1100A"],
+                expect_not_contains=["AA 2265", "UA 2561"],
+            ),
+            # 24-hour times work too (1100 is 11A).
+            Step(
+                "115AUGDFWORD1100",
                 expect_contains=["FILTERED: DEPARTING AFTER 1100A"],
                 expect_not_contains=["AA 2265", "UA 2561"],
             ),
             Step(
-                "A15AUGDFWORD11A¥F9",
+                "115AUGDFWORD11A‡F9",
                 expect_contains=["DEPARTING AFTER 1100A", "AIRLINE F9", "F9 2952"],
             ),
-            Step("A15AUGDFWORD¥ZZ", expect_contains=["NO AVAILABILITY FOR REQUESTED CRITERIA"]),
+            # /N non-stop only drops the generated connections (lines after the nonstops).
+            Step("115AUGDFWORD/N", expect_contains=["FILTERED: NON-STOP ONLY", "AA 2265"]),
+            Step("115AUGDFWORD/D", expect_contains=["FILTERED: DIRECT ONLY"]),
+            Step("115AUGDFWORD‡ZZ", expect_contains=["NO AVAILABILITY FOR REQUESTED CRITERIA"]),
             # AK (Air Asia's old slot in the unfiltered data) doesn't serve DFW-ORD at all now.
-            Step("A15AUGDFWORD¥AK", expect_contains=["NO AVAILABILITY FOR REQUESTED CRITERIA"]),
-            Step("A15AUGDFWORD13P", expect_contains=["INVALID TIME"]),
+            Step("115AUGDFWORD‡AK", expect_contains=["NO AVAILABILITY FOR REQUESTED CRITERIA"]),
+            Step("115AUGDFWORD13P", expect_contains=["INVALID TIME"]),
+            Step("115AUGDFWORD2500", expect_contains=["INVALID TIME"]),
             # A filtered display renumbers from 1 - what's on screen is what's sellable.
-            Step("A15AUGDFWORD¥F9", expect_contains=[" 1  F9 2952"]),
+            Step("115AUGDFWORD‡F9", expect_contains=[" 1  F9 2952"]),
             Step("01Y1", expect_contains=["SEGMENT SOLD", "F92952"]),
             # Return availability takes the same filters.
-            Step("1R20AUG¥ZZ", expect_contains=["NO AVAILABILITY FOR REQUESTED CRITERIA"]),
+            Step("1R20AUG‡ZZ", expect_contains=["NO AVAILABILITY FOR REQUESTED CRITERIA"]),
+        ],
+    ),
+    Scenario(
+        "availability_has_no_A_entry_like_real_sabre",
+        [
+            SIGN_IN,
+            # Confirmed against a real Sabre session: A07FEBJFKLAX is rejected with
+            # "INVALID ACTION CODE"; availability starts with the digit 1.
+            Step("A15AUGDFWORD", expect_contains=["INVALID ACTION CODE", "STARTS WITH 1"]),
+            Step("115AUGDFWORD", expect_contains=["AIR AVAILABILITY", "DFW-ORD"]),
         ],
     ),
     Scenario(
@@ -174,7 +199,7 @@ SCENARIOS: list[Scenario] = [
             # independent of the shared per-search rng stream, so this is stable regardless of
             # what else this route/date generates. Real codeshares are alliance partners only.
             Step(
-                "A17AUGDFWORD",
+                "117AUGDFWORD",
                 expect_contains=["AIR AVAILABILITY", "OPERATED BY American Airlines", "AA808"],
             ),
             SELL_1_SEAT,
@@ -212,15 +237,14 @@ SCENARIOS: list[Scenario] = [
             PHONE_VALID,
             RECEIVED_FROM,
             Step(
-                "WP",
+                "WPRQ",
                 expect_contains=["CANCELLATION FEE", "USD 50.00", "MINIMUM STAY", "MAXIMUM STAY"],
             ),
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
-            Step("TKTT", expect_contains=["ELECTRONIC TICKET ISSUED"]),
+            Step("W‡PQ1‡FCASH", expect_contains=["ELECTRONIC TICKET ISSUED"]),
             Step(
-                "TKTR",
+                "WFRATR1/REF",
                 expect_contains=["TICKET(S) REFUNDED", "CANCELLATION FEE USD 50.00 DEDUCTED"],
             ),
         ],
@@ -230,9 +254,53 @@ SCENARIOS: list[Scenario] = [
         [
             *_priced_single_pax_setup(),
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE", "RLOC"]),
-            Step("TKTT", expect_contains=["ELECTRONIC TICKET ISSUED", "SMITH/JOHN MR"]),
+            Step("W‡PQ1‡FCASH", expect_contains=["ELECTRONIC TICKET ISSUED", "SMITH/JOHN MR"]),
+        ],
+    ),
+    Scenario(
+        "ticketing_entry_takes_saved_quote_and_form_of_payment_in_one_entry",
+        [
+            SIGN_IN,
+            AVAIL_DFW_ORD,
+            SELL_1_SEAT,
+            NAME_SMITH,
+            PHONE_VALID,
+            RECEIVED_FROM,
+            TICKETING_AT_WILL,
+            # A PNR saves without any fare quote or form of payment.
+            Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
+            # The old separate entries are gone.
+            Step("TKTT", expect_contains=["FORMAT"]),
+            Step("FPCASH", expect_contains=["FORMAT"]),
+            Step("W‡PQ1‡FCASH", expect_contains=["UNABLE TO TICKET", "NO FARE QUOTE"]),
+            # WP prices without saving; ticketing needs the saved PQ (WPRQ).
+            Step("WP", expect_contains=["ITINERARY PRICING"]),
+            Step("W‡PQ1‡FCASH", expect_contains=["UNABLE TO TICKET", "NOT SAVED"]),
+            Step("WPRQ", expect_contains=["ITINERARY PRICING"]),
+            Step("W‡PQ2‡FCASH", expect_contains=["PQ2 NOT ON FILE"]),
+            Step("W‡PQ1‡F*XX4111111111111111/0927", expect_contains=["UNKNOWN CARD TYPE"]),
+            Step("W¥PQ1¥F*VI4111111111111111/0927", expect_contains=["ELECTRONIC TICKET ISSUED", "1111"]),
+            Step("WFRATR1", expect_contains=["UNABLE TO REFUND", "NONREFUNDABLE"]),
+            Step("WV9", expect_contains=["INVALID TICKET LINE NUMBER"]),
+            Step("WV1", expect_contains=["TICKET(S) VOIDED"]),
+        ],
+    ),
+    Scenario(
+        "guide_entry_forms_ignore_cancel_email_fare_quote_and_display",
+        [
+            SIGN_IN,
+            AVAIL_DFW_ORD,
+            SELL_1_SEAT,
+            NAME_SMITH,
+            Step("*A", expect_contains=["NM1", "SEG1"]),
+            Step("PE‡JOHN==SMITH@EXAMPLE.COM‡", expect_contains=["EMAIL ADDED", "JOHN_SMITH@EXAMPLE.COM"]),
+            Step("PE‡NOTANEMAIL‡", expect_contains=["FORMAT", "EMAIL"]),
+            Step("FQDFWORD15AUG‡BY", expect_contains=["FARE RULES", "CLASS Y"]),
+            Step("FQDFWORD15AUG", expect_contains=["DFW-ORD"]),
+            Step("X2/3", expect_contains=["CANCELLED"]),
+            Step("IR", expect_contains=["IGNORED"]),
+            Step("*A", expect_contains=["PNR IS EMPTY"]),
         ],
     ),
     Scenario(
@@ -240,9 +308,8 @@ SCENARIOS: list[Scenario] = [
         [
             *_priced_single_pax_setup(),
             TICKETING_AT_WILL,
-            FOP_CASH,
-            Step("TKTV", expect_contains=["UNABLE TO VOID", "NO TICKET NUMBERS"]),
-            Step("TKTR", expect_contains=["UNABLE TO REFUND", "NO TICKET NUMBERS"]),
+            Step("WV", expect_contains=["UNABLE TO VOID", "NO TICKET NUMBERS"]),
+            Step("WFRATR1/REF", expect_contains=["UNABLE TO REFUND", "NO TICKET NUMBERS"]),
         ],
     ),
     Scenario(
@@ -250,12 +317,11 @@ SCENARIOS: list[Scenario] = [
         [
             *_priced_single_pax_setup(),
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
-            Step("TKTT", expect_contains=["ELECTRONIC TICKET ISSUED"]),
-            Step("TKTV", expect_contains=["TICKET(S) VOIDED"]),
+            Step("W‡PQ1‡FCASH", expect_contains=["ELECTRONIC TICKET ISSUED"]),
+            Step("WV", expect_contains=["TICKET(S) VOIDED"]),
             # fare quote/ticketing arrangement stay on file after a void, so TKTT works again
-            Step("TKTT", expect_contains=["ELECTRONIC TICKET ISSUED"]),
+            Step("W‡PQ1‡FCASH", expect_contains=["ELECTRONIC TICKET ISSUED"]),
         ],
     ),
     Scenario(
@@ -264,10 +330,9 @@ SCENARIOS: list[Scenario] = [
             # class Y is nonrefundable per spec/reference-data.json's fareRules
             *_priced_single_pax_setup(),
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
-            Step("TKTT", expect_contains=["ELECTRONIC TICKET ISSUED"]),
-            Step("TKTR", expect_contains=["UNABLE TO REFUND", "NONREFUNDABLE"]),
+            Step("W‡PQ1‡FCASH", expect_contains=["ELECTRONIC TICKET ISSUED"]),
+            Step("WFRATR1/REF", expect_contains=["UNABLE TO REFUND", "NONREFUNDABLE"]),
         ],
     ),
     Scenario(
@@ -282,10 +347,9 @@ SCENARIOS: list[Scenario] = [
             RECEIVED_FROM,
             PRICE,
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
-            Step("TKTT", expect_contains=["ELECTRONIC TICKET ISSUED"]),
-            Step("TKTR", expect_contains=["TICKET(S) REFUNDED", "REFUND AMOUNT"]),
+            Step("W‡PQ1‡FCASH", expect_contains=["ELECTRONIC TICKET ISSUED"]),
+            Step("WFRATR1/REF", expect_contains=["TICKET(S) REFUNDED", "REFUND AMOUNT"]),
         ],
     ),
     Scenario(
@@ -303,9 +367,8 @@ SCENARIOS: list[Scenario] = [
         [
             *_priced_single_pax_setup(),
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
-            Step("TKTT", expect_contains=["ELECTRONIC TICKET ISSUED"]),
+            Step("W‡PQ1‡FCASH", expect_contains=["ELECTRONIC TICKET ISSUED"]),
             # selling again invalidates pricing/tickets and stashes them for exchange -
             # but WFR still needs a fresh WP before it'll compute a fare difference
             Step("01Y1", expect_contains=["SEGMENT SOLD"]),
@@ -322,7 +385,7 @@ SCENARIOS: list[Scenario] = [
             AVAIL_DFW_ORD,
             SELL_1_SEAT,
             NAME_SMITH,
-            Step("SP1", expect_contains=["UNABLE TO DIVIDE", "END TRANSACT"]),
+            Step("D1", expect_contains=["UNABLE TO DIVIDE", "END TRANSACT"]),
         ],
     ),
     Scenario(
@@ -330,9 +393,8 @@ SCENARIOS: list[Scenario] = [
         [
             *_priced_single_pax_setup(),
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
-            Step("SP1", expect_contains=["UNABLE TO DIVIDE", "AT LEAST ONE PASSENGER MUST REMAIN"]),
+            Step("D1", expect_contains=["UNABLE TO DIVIDE", "AT LEAST ONE PASSENGER MUST REMAIN"]),
         ],
     ),
     Scenario(
@@ -349,9 +411,8 @@ SCENARIOS: list[Scenario] = [
             RECEIVED_FROM,
             PRICE,
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
-            Step("SP2", expect_contains=["PNR DIVIDED", "NEW RLOC", "SMITH/JANE MRS"]),
+            Step("D2", expect_contains=["PNR DIVIDED", "NEW RLOC", "SMITH/JANE MRS"]),
             # original PNR keeps its own segment/phone/RF/FOP/ticketing, loses passenger 2,
             # and has its fare quote invalidated (party size changed). The retained
             # segment's seat count must also drop from HK2 to HK1 - it was sold for 2
@@ -359,7 +420,7 @@ SCENARIOS: list[Scenario] = [
             # must price for that 1, not silently re-price the original party of 2.
             Step(
                 "*R",
-                expect_contains=["NM1", "SMITH/JOHN MR", "SEG1", "HK1", "CTC", "RF", "FP", "TK"],
+                expect_contains=["NM1", "SMITH/JOHN MR", "SEG1", "HK1", "CTC", "RF", "TK"],
                 expect_not_contains=["SMITH/JANE MRS", "FQ", "HK2"],
             ),
         ],
@@ -393,7 +454,6 @@ SCENARIOS: list[Scenario] = [
             RECEIVED_FROM,
             PRICE,
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step(
                 "ER",
                 expect_contains=["PNR INCOMPLETE", "GROUP DEPOSIT REQUIRED", "3DEPS"],
@@ -441,7 +501,7 @@ SCENARIOS: list[Scenario] = [
             # as if no passenger number had been given, instead of erroring.
             *_priced_single_pax_setup(),
             Step("3WCHR-0", expect_contains=["INVALID PASSENGER NUMBER"]),
-            Step("3FQTVAA1234567-0", expect_contains=["INVALID PASSENGER NUMBER"]),
+            Step("FFAA1234567-0", expect_contains=["INVALID PASSENGER NUMBER"]),
         ],
     ),
     Scenario(
@@ -456,7 +516,7 @@ SCENARIOS: list[Scenario] = [
             NAME_SMITH,
             Step("3EXST-1", expect_contains=["SSR ADDED", "EXTRA SEAT PURCHASED", "PAX 1 (SMITH/JOHN MR)"]),
             # the fare quote must price for both seats sold, not just the 1 named passenger
-            Step("WP", expect_contains=["ITINERARY PRICING"]),
+            Step("WPRQ", expect_contains=["ITINERARY PRICING"]),
             Step("*R", expect_contains=["SEG1", "HK2", "SSR", "EXST"]),
         ],
     ),
@@ -473,16 +533,15 @@ SCENARIOS: list[Scenario] = [
                 "-SMITH/JOHN MR/JOHNNY MSTR(CHD)",
                 expect_contains=["NAMES ADDED", "SMITH/JOHN MR", "SMITH/JOHNNY MSTR (CHD)"],
             ),
-            Step("WP", expect_contains=["ITINERARY PRICING", "CHILD FARE APPLIED - 1 PAX"]),
+            Step("WPRQ", expect_contains=["ITINERARY PRICING", "CHILD FARE APPLIED - 1 PAX"]),
             Step("*R", expect_contains=["NM2", "SMITH/JOHNNY MSTR", "(CHD)"]),
             PHONE_VALID,
             RECEIVED_FROM,
-            Step("FPCASH", expect_contains=["FORM OF PAYMENT ADDED"]),
             TICKETING_AT_WILL,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
             # the child tag must move with the child on divide, reindexed to pax 1 in the
             # new PNR - same pax-attribution pattern already covered for docs/seats.
-            Step("SP2", expect_contains=["PNR DIVIDED", "NEW RLOC", "SMITH/JOHNNY MSTR"]),
+            Step("D2", expect_contains=["PNR DIVIDED", "NEW RLOC", "SMITH/JOHNNY MSTR"]),
         ],
     ),
     Scenario(
@@ -501,8 +560,8 @@ SCENARIOS: list[Scenario] = [
             # email grammar entry weren't ordered ahead of it - this also exercises that
             # ordering, same "more specific entry must precede the general one" precedent
             # as 3OSI before the general 3{CODE} SSR pattern.
-            Step("9EBADEMAIL", expect_contains=["FORMAT", "EMAIL"], expect_not_contains=["EMAIL ADDED"]),
-            Step("9EJSMITH@EXAMPLE.COM", expect_contains=["EMAIL ADDED", "JSMITH@EXAMPLE.COM"]),
+            Step("PE‡BADEMAIL‡", expect_contains=["FORMAT", "EMAIL"], expect_not_contains=["EMAIL ADDED"]),
+            Step("PE‡JSMITH@EXAMPLE.COM‡", expect_contains=["EMAIL ADDED", "JSMITH@EXAMPLE.COM"]),
             Step("*R", expect_contains=["JSMITH@EXAMPLE.COM"]),
         ],
     ),
@@ -512,8 +571,27 @@ SCENARIOS: list[Scenario] = [
             SIGN_IN,
             AVAIL_DFW_ORD,
             SELL_1_SEAT,
-            Step("41-1A"),  # outcome depends on random occupancy - not asserted here
-            Step("41-1A", expect_not_contains=["SEAT ASSIGNED - SEG1 1A"]),
+            Step("4G1/1A"),  # outcome depends on random occupancy - not asserted here
+            Step("4G1/1A", expect_not_contains=["SEAT ASSIGNED - SEG1 1A"]),
+        ],
+    ),
+    Scenario(
+        "seat_map_generic_seats_cancel_and_display_use_the_4G_family",
+        [
+            SIGN_IN,
+            AVAIL_DFW_ORD,
+            SELL_1_SEAT,
+            NAME_SMITH,
+            Step("4G1*", expect_contains=["SEAT MAP", "OPEN"]),
+            # the old bare 4{N} forms are not real entries
+            Step("41", expect_contains=["FORMAT"]),
+            Step("4G1/W", expect_contains=["SEAT ASSIGNED", "PAX 1 (SMITH/JOHN MR)"]),
+            Step("*B", expect_contains=["SEATING ONLY", "SEAT"]),
+            Step("4GX1", expect_contains=["SEAT ASSIGNMENT CANCELLED - 1 SEAT"]),
+            Step("*B", expect_contains=["NO SEAT ASSIGNMENTS ON FILE"]),
+            Step("4G1/A", expect_contains=["SEAT ASSIGNED"]),
+            Step("4GXALL", expect_contains=["SEAT ASSIGNMENT CANCELLED"]),
+            Step("4GXALL", expect_contains=["NO MATCHING SEAT ASSIGNMENT"]),
         ],
     ),
     Scenario(
@@ -524,7 +602,7 @@ SCENARIOS: list[Scenario] = [
             SELL_1_SEAT,
             NAME_SMITH,
             # solo passenger on file - the passenger number is unambiguous and optional
-            Step("41-1A", expect_contains=["SEAT ASSIGNED", "PAX 1 (SMITH/JOHN MR)"]),
+            Step("4G1/1A", expect_contains=["SEAT ASSIGNED", "PAX 1 (SMITH/JOHN MR)"]),
         ],
     ),
     Scenario(
@@ -538,13 +616,13 @@ SCENARIOS: list[Scenario] = [
                 expect_contains=["NAMES ADDED", "SMITH/JOHN MR", "SMITH/JANE MRS"],
             ),
             Step(
-                "41-1A",
+                "4G1/1A",
                 expect_contains=["MULTIPLE PASSENGERS ON FILE", "SPECIFY PASSENGER NUMBER"],
                 expect_not_contains=["SEAT ASSIGNED"],
             ),
-            Step("41-1A/2", expect_contains=["SEAT ASSIGNED", "PAX 2 (SMITH/JANE MRS)"]),
+            Step("4G1/1A-2.1", expect_contains=["SEAT ASSIGNED", "PAX 2 (SMITH/JANE MRS)"]),
             Step(
-                "41-1C/9",
+                "4G1/1C-9.1",
                 expect_contains=["INVALID PASSENGER NUMBER"],
                 expect_not_contains=["SEAT ASSIGNED"],
             ),
@@ -560,13 +638,12 @@ SCENARIOS: list[Scenario] = [
                 "-2SMITH/JOHN MR/JANE MRS",
                 expect_contains=["NAMES ADDED"],
             ),
-            Step("41-1A/1", expect_contains=["SEAT ASSIGNED", "PAX 1 (SMITH/JOHN MR)"]),
-            Step("41-1C/2", expect_contains=["SEAT ASSIGNED", "PAX 2 (SMITH/JANE MRS)"]),
+            Step("4G1/1A-1.1", expect_contains=["SEAT ASSIGNED", "PAX 1 (SMITH/JOHN MR)"]),
+            Step("4G1/1C-2.1", expect_contains=["SEAT ASSIGNED", "PAX 2 (SMITH/JANE MRS)"]),
             PHONE_VALID,
             RECEIVED_FROM,
             PRICE,
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
             # dividing passenger 2 (Jane) moves her seat with her, re-indexed to PAX 1 on
             # the new PNR (asserted separately per-edition against the printed NEW RLOC,
@@ -576,7 +653,7 @@ SCENARIOS: list[Scenario] = [
             # and the segment's own seat count drops from HK2 to HK1 for the one remaining
             # passenger (see cancelling_a_saved_pnr... / new_pnr_still_requires... above for
             # the general seats-count-follows-headcount behavior this also depends on).
-            Step("SP2", expect_contains=["PNR DIVIDED", "NEW RLOC", "SMITH/JANE MRS"]),
+            Step("D2", expect_contains=["PNR DIVIDED", "NEW RLOC", "SMITH/JANE MRS"]),
             Step(
                 "*R",
                 expect_contains=["NM1", "SMITH/JOHN MR", "HK1", "SEAT", "PAX 1 (SMITH/JOHN MR)"],
@@ -622,7 +699,6 @@ SCENARIOS: list[Scenario] = [
         [
             *_priced_single_pax_setup(),
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
             Step("*R", expect_contains=["NM1"]),  # ER: PNR still loaded
             Step("ET", expect_contains=["WORK AREA CLEARED"]),
@@ -637,7 +713,15 @@ SCENARIOS: list[Scenario] = [
             SELL_1_SEAT,
             Step("ER", expect_contains=["PNR INCOMPLETE", "NAME FIELD"]),
             NAME_SMITH,
-            Step("ER", expect_contains=["PNR INCOMPLETE", "FARE QUOTE"]),
+            # Real Sabre's P.R.I.N.T. rule: Phone, Received-from, Itinerary, Name, Ticket
+            # date. A fare quote and a form of payment are NOT needed to save a PNR.
+            Step("ER", expect_contains=["PNR INCOMPLETE", "PHONE"]),
+            PHONE_VALID,
+            Step("ER", expect_contains=["PNR INCOMPLETE", "RECEIVED FROM"]),
+            RECEIVED_FROM,
+            Step("ER", expect_contains=["PNR INCOMPLETE", "TICKETING ARRANGEMENT"]),
+            TICKETING_AT_WILL,
+            Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
         ],
     ),
     Scenario(
@@ -645,8 +729,7 @@ SCENARIOS: list[Scenario] = [
         [
             *_priced_single_pax_setup(),
             TICKETING_AT_WILL,
-            FOP_CASH,
-            Step("TKTT", expect_contains=["UNABLE TO TICKET", "END TRANSACT"]),
+            Step("W‡PQ1‡FCASH", expect_contains=["UNABLE TO TICKET", "END TRANSACT"]),
         ],
     ),
     Scenario(
@@ -663,7 +746,7 @@ SCENARIOS: list[Scenario] = [
             AVAIL_DFW_ORD,
             SELL_1_SEAT,
             NAME_SMITH,
-            Step("QE25", expect_contains=["UNABLE TO QUEUE", "END TRANSACT"]),
+            Step("QP/25", expect_contains=["UNABLE TO QUEUE", "END TRANSACT"]),
         ],
     ),
     Scenario(
@@ -671,19 +754,18 @@ SCENARIOS: list[Scenario] = [
         [
             *_priced_single_pax_setup(),
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
-            Step("QE25", expect_contains=["QUEUED TO QUEUE 25", "WORK AREA CLEARED"]),
-            Step("QC", expect_contains=["QUEUE COUNT", "25"]),
-            Step("QN25", expect_contains=["RETRIEVED FROM QUEUE 25"]),
-            Step("QC25", expect_contains=["25", "0"]),
+            Step("QP/25", expect_contains=["QUEUED TO QUEUE 25", "WORK AREA CLEARED"]),
+            Step("QC/", expect_contains=["QUEUE COUNT", "25"]),
+            Step("Q/25", expect_contains=["RETRIEVED FROM QUEUE 25"]),
+            Step("QC/25", expect_contains=["25", "0"]),
         ],
     ),
     Scenario(
         "queue_next_on_empty_queue",
         [
             SIGN_IN,
-            Step("QN50", expect_contains=["END OF QUEUE 50"]),
+            Step("Q/50", expect_contains=["END OF QUEUE 50"]),
         ],
     ),
     Scenario(
@@ -697,14 +779,13 @@ SCENARIOS: list[Scenario] = [
             # the first save after the PNR is RETRIEVED - never on the brand-new booking's own
             # first ER (asserted below, since that is the flow every demo starts with).
             SIGN_IN,
-            Step("A7OCTDFWORD", expect_contains=["AIR AVAILABILITY", "DFW-ORD"]),
+            Step("17OCTDFWORD", expect_contains=["AIR AVAILABILITY", "DFW-ORD"]),
             Step("01Y1", expect_contains=["SEGMENT SOLD"]),
             NAME_SMITH,
             PHONE_VALID,
             RECEIVED_FROM,
             PRICE,
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step(
                 "ER",
                 expect_contains=["END OF TRANSACTION COMPLETE"],
@@ -715,14 +796,14 @@ SCENARIOS: list[Scenario] = [
             # The mutation itself is silent (no dedicated print) - but ER always redisplays
             # the PNR afterward, and that redisplay is exactly where the alert surfaces.
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE", "SCHEDULE CHANGE ON FILE"]),
-            Step("QC1", expect_contains=["SCHEDULE CHANGE"]),
+            Step("QC/1", expect_contains=["SCHEDULE CHANGE"]),
             Step(
                 "*R",
                 expect_contains=["SCHEDULE CHANGE ON FILE", "RE-PRICE", "REISSUE"],
             ),
-            Step("WP", expect_contains=["ITINERARY PRICING"]),
+            Step("WPRQ", expect_contains=["ITINERARY PRICING"]),
             Step("*R", expect_not_contains=["SCHEDULE CHANGE ON FILE"]),
-            Step("TKTT", expect_contains=["ELECTRONIC TICKET ISSUED"]),
+            Step("W‡PQ1‡FCASH", expect_contains=["ELECTRONIC TICKET ISSUED"]),
         ],
     ),
     Scenario(
@@ -734,14 +815,13 @@ SCENARIOS: list[Scenario] = [
             # and the apply_waitlist_clearing/applyWaitlistClearing rationale comment). Like a
             # schedule change, it only reaches a booking already in storage (retrieve, then ER).
             SIGN_IN,
-            Step("A5NOVDFWORD", expect_contains=["AIR AVAILABILITY", "DFW-ORD"]),
+            Step("15NOVDFWORD", expect_contains=["AIR AVAILABILITY", "DFW-ORD"]),
             Step("01J1", expect_contains=["SEGMENT WAITLISTED", "HL"]),
             NAME_SMITH,
             PHONE_VALID,
             RECEIVED_FROM,
             PRICE,
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE", "HL1"], expect_not_contains=["WAITLIST CLEARED"]),
             Step("*{RLOC}", expect_contains=["RETRIEVED"]),
             # The mutation itself is silent (no dedicated print) - but ER always redisplays
@@ -751,11 +831,11 @@ SCENARIOS: list[Scenario] = [
                 "ER",
                 expect_contains=["END OF TRANSACTION COMPLETE", "WAITLIST CLEARED", "HK1"],
             ),
-            Step("QC18", expect_contains=["WAITLIST CLEARED"]),
+            Step("QC/18", expect_contains=["WAITLIST CLEARED"]),
             # Shown once already (on ER's own redisplay) - must NOT repeat on a later redisplay
             Step("*R", expect_not_contains=["WAITLIST CLEARED"]),
             # No re-price/reissue needed - the fare quote from before clearing is still valid
-            Step("TKTT", expect_contains=["ELECTRONIC TICKET ISSUED"]),
+            Step("W‡PQ1‡FCASH", expect_contains=["ELECTRONIC TICKET ISSUED"]),
         ],
     ),
     Scenario(
@@ -785,9 +865,9 @@ SCENARIOS: list[Scenario] = [
         "airport_encode_decode",
         [
             SIGN_IN,
-            Step("DCORD", expect_contains=["ORD", "CHICAGO"]),
-            Step("DCZZZ", expect_contains=["UNABLE TO DECODE"]),
-            Step("DANCHICAGO", expect_contains=["CITY/AIRPORT NAME SEARCH", "CHICAGO"]),
+            Step("W/*ORD", expect_contains=["ORD", "CHICAGO"]),
+            Step("W/*ZZZ", expect_contains=["UNABLE TO DECODE"]),
+            Step("W/-CCCHICAGO", expect_contains=["CITY/AIRPORT NAME SEARCH", "CHICAGO"]),
         ],
     ),
     Scenario(
@@ -798,11 +878,11 @@ SCENARIOS: list[Scenario] = [
             SELL_1_SEAT,
             NAME_SMITH,
             Step(
-                "3DOCSP/US/123456789/US/12JAN90/M/25DEC30-1",
+                "3DOCS/P/US/123456789/US/12JAN90/M/25DEC30/SMITH/JOHN-1.1",
                 expect_contains=["DOCUMENT ADDED", "PASSPORT"],
             ),
             Step(
-                "3DOCSP/US/987654321/US/99XXX90/M/25DEC30-1",
+                "3DOCS/P/US/987654321/US/99XXX90/M/25DEC30/SMITH/JOHN-1.1",
                 expect_contains=["INVALID DOB"],
                 expect_not_contains=["DOCUMENT ADDED - PASSPORT US 987654321"],
             ),
@@ -819,15 +899,13 @@ SCENARIOS: list[Scenario] = [
         ],
     ),
     Scenario(
-        "fqtv_tier_shown_unknown_tier_rejected",
+        "fqtv_uses_the_FF_entry_with_optional_partner",
         [
             SIGN_IN,
-            Step("3FQTVAA1234567/GLD", expect_contains=["SSR ADDED", "TIER: GOLD"]),
-            Step(
-                "3FQTVAA7654321/ZZZ",
-                expect_contains=["UNKNOWN LOYALTY TIER"],
-                expect_not_contains=["SSR ADDED - FQTV AA FREQUENT FLYER NUMBER  AA7654321"],
-            ),
+            Step("FFAA1234567", expect_contains=["SSR ADDED", "AA1234567"]),
+            Step("FFAA7654321/BA", expect_contains=["SSR ADDED", "PARTNER BA"]),
+            # the old 3FQTV form is not a real entry
+            Step("3FQTVAA1234567", expect_contains=["FORMAT"]),
         ],
     ),
     Scenario(
@@ -838,14 +916,10 @@ SCENARIOS: list[Scenario] = [
             SELL_2_SEATS,
             NAME_SMITH,
             Step("-DOE/JANE MRS", expect_contains=["NAME ADDED"]),
+            Step("FFAA1234567-2.1", expect_contains=["SSR ADDED", "PAX 2 (DOE/JANE MRS)"]),
+            Step("FFAA7654321-1.1", expect_contains=["SSR ADDED", "PAX 1 (SMITH/JOHN MR)"]),
             Step(
-                "3FQTVAA1234567-2/GLD",
-                expect_contains=["SSR ADDED", "PAX 2 (DOE/JANE MRS)", "TIER: GOLD"],
-            ),
-            # passenger number is optional and independent of the tier
-            Step("3FQTVAA7654321-1", expect_contains=["SSR ADDED", "PAX 1 (SMITH/JOHN MR)"]),
-            Step(
-                "3FQTVAA9999999-9",
+                "FFAA9999999-9.1",
                 expect_contains=["INVALID PASSENGER NUMBER"],
                 expect_not_contains=["SSR ADDED - FQTV AA FREQUENT FLYER NUMBER  AA9999999"],
             ),
@@ -858,7 +932,7 @@ SCENARIOS: list[Scenario] = [
             AVAIL_DFW_ORD,
             SELL_1_SEAT,
             NAME_SMITH,
-            Step("WP/ACME01", expect_contains=["CORPORATE CODE APPLIED", "ACME CORP"]),
+            Step("WPAC*ACME01", expect_contains=["CORPORATE CODE APPLIED", "ACME CORP"]),
         ],
     ),
     Scenario(
@@ -869,7 +943,7 @@ SCENARIOS: list[Scenario] = [
             SELL_1_SEAT,
             NAME_SMITH,
             Step(
-                "WP/BADCODE",
+                "WPAC*BADCODE",
                 expect_contains=["UNKNOWN CORPORATE CODE"],
                 expect_not_contains=["FARE QUOTE STORED"],
             ),
@@ -883,7 +957,7 @@ SCENARIOS: list[Scenario] = [
             SELL_1_SEAT,
             NAME_SMITH,
             Step(
-                "WP",
+                "WPRQ",
                 expect_contains=["FARE RULES", "CHANGE FEE", "REFUNDABLE", "ADVANCE PURCHASE REQUIRED"],
             ),
         ],
@@ -895,7 +969,7 @@ SCENARIOS: list[Scenario] = [
             AVAIL_DFW_ORD,
             SELL_1_SEAT,
             NAME_SMITH,
-            Step("3DOCSP/US/123456789/US/12JAN90/M/25DEC30-1", expect_contains=["DOCUMENT ADDED"]),
+            Step("3DOCS/P/US/123456789/US/12JAN90/M/25DEC30/SMITH/JOHN-1.1", expect_contains=["DOCUMENT ADDED"]),
             Step("5AGENCY NOTE", expect_contains=["GENERAL REMARK ADDED"]),
             Step("*R", expect_contains=["DOC", "RM"]),
             Step("X2", expect_contains=["ELEMENT 2 CANCELLED"]),
@@ -927,12 +1001,12 @@ SCENARIOS: list[Scenario] = [
                 expect_contains=["NAME ADDED", "INFANT ADDED"],
             ),
             Step(
-                "3DOCSP/US/123456789/US/12JAN26/M/25DEC30-1.1",
+                "3DOCS/P/US/123456789/US/12JAN26/M/25DEC30/SMITH/BABY",
                 expect_contains=["DOCUMENT ADDED", "PASSPORT", "1.1", "INFANT"],
             ),
             Step(
-                "3DOCSP/US/987654321/US/12JAN26/M/25DEC30-1.2",
-                expect_contains=["INVALID INFANT NUMBER"],
+                "3DOCS/P/US/987654321/US/12JAN26/M/25DEC30/SMITH/NOBODY",
+                expect_contains=["INVALID PASSENGER NUMBER"],
                 expect_not_contains=["DOCUMENT ADDED - PASSPORT US 987654321"],
             ),
         ],
@@ -953,7 +1027,6 @@ SCENARIOS: list[Scenario] = [
         [
             *_priced_single_pax_setup(),
             TICKETING_AT_WILL,
-            FOP_CASH,
             # The document opens in a separate tab, so only the terminal output is
             # asserted here; see test_web_scenarios.py for a DOM-level check of the
             # generated document's content.
@@ -969,7 +1042,6 @@ SCENARIOS: list[Scenario] = [
         [
             *_priced_single_pax_setup(),
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step(
                 "EMT",
                 expect_contains=["END OF TRANSACTION COMPLETE", "E-TICKET NOTIFICATION"],
@@ -984,7 +1056,7 @@ SCENARIOS: list[Scenario] = [
             # each) after the random nonstops for this route/date - lines 7 and 8 are the
             # legs of the first one (6 nonstops), matching real Sabre's model where each
             # leg is its own separately-numbered line, not a single grouped line.
-            Step("A15AUGDFWORD", expect_contains=["AIR AVAILABILITY", "RTE"]),
+            Step("115AUGDFWORD", expect_contains=["AIR AVAILABILITY", "RTE"]),
             Step("02Y7Y8", expect_contains=["SEGMENT SOLD"]),
             Step("*R", expect_contains=["SEG1", "SEG2"]),
         ],
@@ -993,7 +1065,7 @@ SCENARIOS: list[Scenario] = [
         "connection_segments_married_and_must_cancel_together",
         [
             SIGN_IN,
-            Step("A15AUGDFWORD", expect_contains=["AIR AVAILABILITY"]),
+            Step("115AUGDFWORD", expect_contains=["AIR AVAILABILITY"]),
             Step("02Y7Y8", expect_contains=["SEGMENT SOLD"]),
             Step("*R", expect_contains=["MARRIED TO SEG2", "MARRIED TO SEG1"]),
             # cancelling just one leg is blocked - no partial cancellation of a connection
@@ -1013,7 +1085,6 @@ SCENARIOS: list[Scenario] = [
             PHONE_VALID,
             RECEIVED_FROM,
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["PNR INCOMPLETE", "NO ITINERARY SEGMENTS"]),
         ],
     ),
@@ -1026,7 +1097,6 @@ SCENARIOS: list[Scenario] = [
             # later retrieve would incorrectly hand back the stale, still-itineraried PNR.
             *_priced_single_pax_setup(),
             TICKETING_AT_WILL,
-            FOP_CASH,
             Step("ER", expect_contains=["END OF TRANSACTION COMPLETE"]),
             Step("X2", expect_contains=["ELEMENT 2 CANCELLED"]),
             Step(
@@ -1101,7 +1171,7 @@ SCENARIOS: list[Scenario] = [
         "command_chaining_runs_several_commands_in_one_line",
         [
             Step(
-                "SI‡A15AUGDFWORD",
+                "SI‡115AUGDFWORD",
                 expect_contains=["SIGN IN COMPLETE", "AIR AVAILABILITY", "DFW-ORD"],
             ),
         ],
@@ -1131,13 +1201,13 @@ SCENARIOS: list[Scenario] = [
             ),
             Step("*T", expect_contains=["TICKETING ONLY", "NO TICKETING ARRANGEMENT OR TICKETS ON FILE"]),
             Step("*FF", expect_contains=["FREQUENT FLYER ONLY", "NO FREQUENT FLYER NUMBERS ON FILE"]),
-            Step("3FQTVAA1234567", expect_contains=["SSR ADDED", "FQTV"]),
+            Step("FFAA1234567", expect_contains=["SSR ADDED", "FQTV"]),
             Step("*FF", expect_contains=["FREQUENT FLYER ONLY", "FQTV", "AA1234567"]),
-            Step("*PQ", expect_contains=["PRICE QUOTE ONLY", "NO PRICE QUOTE ON FILE"]),
-            Step("*B", expect_contains=["UNABLE TO DISPLAY BAGGAGE"]),
-            Step("WP", expect_contains=["ITINERARY PRICING"]),
-            Step("*PQ", expect_contains=["PRICE QUOTE ONLY", "FQ"]),
-            Step("*B", expect_contains=["BAGGAGE ALLOWANCE", "FARE BASIS"]),
+            Step("*PQS", expect_contains=["PRICE QUOTE ONLY", "NO PRICE QUOTE ON FILE"]),
+            Step("WP*BAG", expect_contains=["UNABLE TO DISPLAY BAGGAGE"]),
+            Step("WPRQ", expect_contains=["ITINERARY PRICING"]),
+            Step("*PQS", expect_contains=["PRICE QUOTE ONLY", "FQ"]),
+            Step("WP*BAG", expect_contains=["BAGGAGE ALLOWANCE", "FARE BASIS"]),
         ],
     ),
 ]
